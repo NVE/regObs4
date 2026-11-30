@@ -10,3 +10,4 @@ NSLocationWhenInUseUsageDescription = "Posisjonen din brukes til å vise din pos
 NSPhotoLibraryAddUsageDescription = "Lagre bilder du tar med regobs på telefonen";
 NSPhotoLibraryUsageDescription = "Legge til bilder fra bibliotek i observasjonen";
 NSLocationAlwaysAndWhenInUseUsageDescription = "Posisjonen din brukes til å vise din posisjon i kart og kunne sette observasjonspunkt";
+NSMotionUsageDescription = "Bruker kompasset i telefonen til å vise hvilken retning du peker som en pil på posisjonen din i kartet.";
