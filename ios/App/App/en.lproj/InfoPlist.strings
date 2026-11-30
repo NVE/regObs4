@@ -10,3 +10,4 @@ NSLocationWhenInUseUsageDescription = "Location is used to show your position in
 NSLocationAlwaysAndWhenInUseUsageDescription = "Location is used to show your position in the map and to set initial position when documenting observations";
 NSPhotoLibraryAddUsageDescription = "This app requires photo library access to add photos from camera to library.";
 NSPhotoLibraryUsageDescription = "Add images to observations";
+NSMotionUsageDescription = "This app uses the device compass to show the direction you are facing as an arrow on your position in the map.";    
