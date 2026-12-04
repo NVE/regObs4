@@ -105,21 +105,40 @@ describe('SentryService', () => {
       );
     });
 
-    it('should set warning level for NoNetworkOrTimedOut error code', () => {
-      // This requires mocking getHttpErrorResponseMessageAndCode to return the specific code
+    it('logs status 0 (offline) as a warning breadcrumb, not as a Sentry event', () => {
       const httpError = new HttpErrorResponse({
         status: 0,
         statusText: 'Unknown Error',
-        error: null,
+        url: 'https://api.regobs.no/v6/Search',
+        error: new ProgressEvent('error'),
       });
 
-      service.log('Network timeout', httpError, LogLevel.Error, 'TEST_TAG');
+      service.log(undefined, httpError, LogLevel.Error, 'UnhandledException');
+
+      expect(captureMessageSpy).not.toHaveBeenCalled();
+      expect(captureExceptionSpy).not.toHaveBeenCalled();
+      expect(addBreadcrumbSpy).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          category: 'UnhandledException',
+          message: 'Http failure response for https://api.regobs.no/v6/Search: 0 Unknown Error',
+          level: 'warning',
+          data: jasmine.objectContaining({ status: 0, url: 'https://api.regobs.no/v6/Search' }),
+        })
+      );
+    });
+
+    it('still captures 5xx responses at error level', () => {
+      const httpError = new HttpErrorResponse({
+        status: 503,
+        statusText: 'Service Unavailable',
+        url: 'https://api.regobs.no/v6/Search',
+      });
+
+      service.log(undefined, httpError, LogLevel.Error, 'UnhandledException');
 
       expect(captureMessageSpy).toHaveBeenCalledWith(
-        jasmine.any(String),
-        jasmine.objectContaining({
-          level: jasmine.stringMatching(/warning|error/),
-        })
+        'Http failure response for https://api.regobs.no/v6/Search: 503 Service Unavailable',
+        jasmine.objectContaining({ level: 'error', extra: jasmine.objectContaining({ status: 503 }) })
       );
     });
 

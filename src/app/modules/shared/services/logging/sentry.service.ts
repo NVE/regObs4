@@ -105,17 +105,27 @@ export class SentryService implements LoggingService {
       // See https://github.com/getsentry/sentry-javascript/issues/2292.
       // Here we turn the HttpErrorResponse into useful info for Sentry.
       const { message: errorMessage, code } = getHttpErrorResponseMessageAndCode(error);
-
-      const context: CaptureContext = {
-        level: code === RegistrationDraftErrorCode.NoNetworkOrTimedOut ? 'warning' : level,
-        extra: {
-          status: error.status,
-          statusText: error.statusText,
-          error: error.error,
-          message: error.message,
-          url: error.url,
-        },
+      const extra = {
+        status: error.status,
+        statusText: error.statusText,
+        error: error.error,
+        message: error.message,
+        url: error.url,
       };
+
+      // Status 0 betyr som regel at brukeren er uten nett, noe som er normalt ute i felt.
+      // Vi lagrer det som en warning-breadcrumb i stedet for å lage en egen hendelse i Sentry.
+      if (code === RegistrationDraftErrorCode.NoNetworkOrTimedOut) {
+        this.sentryAddBreadcrumb({
+          category: tag,
+          message: errorMessage,
+          level: 'warning',
+          data: { ...optionalParams, status: error.status, statusText: error.statusText, url: error.url },
+        });
+        return;
+      }
+
+      const context: CaptureContext = { level, extra };
 
       // If the HttpErrorResponse contains an actual Error object, use captureException for better stack traces
       if (error.error instanceof Error) {
