@@ -58,7 +58,7 @@ jobs:
       # Same Node and npm versions as package.json engines and the Azure DevOps pipeline.
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
+          node-version-file: package.json # reads engines.node
           cache: npm
       - name: Update npm
         run: npm install -g npm@^12.2.2
