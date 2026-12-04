@@ -108,9 +108,18 @@ export class CompressionTestModalPage {
   isPST = computed(() => {
     return [Propagation.PSTEnd, Propagation.PSTSF, Propagation.PSTArr].includes(this.propagationTid() as Propagation);
   });
+  isCT = computed(
+    () =>
+      this.propagationTid() === Propagation.CTV ||
+      this.propagationTid() === Propagation.CTE ||
+      this.propagationTid() === Propagation.CTM ||
+      this.propagationTid() === Propagation.CTH ||
+      this.propagationTid() === Propagation.CTN
+  );
   isCTE = computed(() => this.propagationTid() === Propagation.CTE);
   isCTM = computed(() => this.propagationTid() === Propagation.CTM);
   isCTH = computed(() => this.propagationTid() === Propagation.CTH);
+  isCTN = computed(() => this.propagationTid() === Propagation.CTN);
   isRB = computed(() => this.propagationTid() === Propagation.RB);
 
   includeInSnowProfile = linkedSignal(() => {
@@ -129,7 +138,7 @@ export class CompressionTestModalPage {
   });
 
   testFractureVisible = computed(() => {
-    return !this.isCTNorECTXorRB7() && !this.isPST() && !this.isRB() && this.propagationTid() != null;
+    return this.isCT() && !this.isCTN();
   });
 
   tapsArray = computed(() => {
