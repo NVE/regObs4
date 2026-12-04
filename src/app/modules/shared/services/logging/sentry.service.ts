@@ -20,12 +20,19 @@ type CaptureExceptionHint = Parameters<typeof Sentry.captureException>[1];
 // Samme mechanism som Sentrys egen Angular ErrorHandler bruker, så feilen vises som uhåndtert i Sentry.
 const unhandledMechanism = { type: 'auto.function.angular.error_handler', handled: false };
 
+const sentryEnvironments: Record<AppMode, string> = {
+  [AppMode.Prod]: 'regObs',
+  [AppMode.Demo]: 'demo regObs',
+  [AppMode.Test]: 'test regObs',
+};
+
 @Injectable({
   providedIn: 'root',
 })
 export class SentryService implements LoggingService {
   private fileLoggingService = inject(FileLoggingService);
-  private sentryClient: Sentry.BrowserClient | undefined;
+  private sentryInitialized = false;
+  private sentryEnvironment: string | undefined;
 
   private getReleaseWithPlatform(): string {
     const platform = Capacitor.getPlatform();
@@ -46,6 +53,10 @@ export class SentryService implements LoggingService {
     Sentry.captureException(exception, hint);
   }
 
+  protected sentryInit(options: SentryCapacitor.CapacitorOptions): void {
+    SentryCapacitor.init(options, Sentry.init);
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   error(error: Error, tag?: string, message?: string, optionalParams?: { [key: string]: any }) {
     this.log(message, error, LogLevel.Error, tag, optionalParams);
@@ -60,31 +71,27 @@ export class SentryService implements LoggingService {
   }
 
   configureLogging(appMode: AppMode) {
-    const sentryEnvironment =
-      appMode === AppMode.Prod ? 'regObs' : appMode === AppMode.Demo ? 'demo regObs' : 'test regObs';
-
     // configureLogging kalles både ved oppstart og hver gang appMode endres. Sentry (og det native SDK-et
-    // på iOS og Android) initialiseres bare første gang. Senere bytter vi bare miljø på JavaScript-klienten.
-    // Native krasj får miljøet fra oppstart, og får nytt miljø neste gang appen starter.
-    if (this.sentryClient) {
-      this.sentryClient.getOptions().environment = sentryEnvironment;
+    // på iOS og Android) initialiseres bare første gang. Senere bytter vi bare miljøet som en event processor
+    // på JavaScript-klienten setter på hendelsene. Native krasj får miljøet fra oppstart, og får nytt miljø
+    // neste gang appen starter.
+    this.sentryEnvironment = sentryEnvironments[appMode];
+    if (this.sentryInitialized) {
       return;
     }
 
-    SentryCapacitor.init(
-      {
-        dsn: environment.production ? settings.sentryDsn : undefined,
-        environment: sentryEnvironment,
-        enabled: environment.production,
-        release: this.getReleaseWithPlatform(),
-        dist: version.revision,
-        // Capacitor-SDK-et legger til BrowserApiErrors, som @sentry/angular ellers lar være.
-        // Den ville fanget feil i Angular en gang til ved siden av AppErrorHandler.
-        integrations: (defaults) => defaults.filter((integration) => integration.name !== 'BrowserApiErrors'),
-      },
-      Sentry.init
-    );
-    this.sentryClient = Sentry.getClient();
+    this.sentryInit({
+      dsn: environment.production ? settings.sentryDsn : undefined,
+      environment: this.sentryEnvironment,
+      enabled: environment.production,
+      release: this.getReleaseWithPlatform(),
+      dist: version.revision,
+      // Capacitor-SDK-et legger til BrowserApiErrors, som @sentry/angular ellers lar være.
+      // Den ville fanget feil i Angular en gang til ved siden av AppErrorHandler.
+      integrations: (defaults) => defaults.filter((integration) => integration.name !== 'BrowserApiErrors'),
+    });
+    Sentry.getClient()?.addEventProcessor((event) => ({ ...event, environment: this.sentryEnvironment }));
+    this.sentryInitialized = true;
   }
 
   setUser(user: LoggedInUser) {
@@ -152,21 +159,24 @@ export class SentryService implements LoggingService {
 
       // If the HttpErrorResponse contains an actual Error object, use captureException for better stack traces
       if (error.error instanceof Error) {
-        this.sentryCaptureException(
-          error.error,
-          handled ? context : { captureContext: context, mechanism: unhandledMechanism }
-        );
-      } else {
+        this.captureException(error.error, context, handled);
+      } else if (handled) {
         this.sentryCaptureMessage(errorMessage, context);
+      } else {
+        // En melding kan ikke ha mechanism, så en uhåndtert feil sendes som exception med samme tekst.
+        this.captureException(errorMessage, context, handled);
       }
     } else if (error && level === LogLevel.Error) {
       // Assume instance of error, we can add additional if checks if we see that we more custom error objects are
       // thrown and we are getting more "Object captured as exception with keys" events in Sentry
-      if (handled) {
-        this.sentryCaptureException(error);
-      } else {
-        this.sentryCaptureException(error, { mechanism: unhandledMechanism });
-      }
+      this.captureException(error, undefined, handled);
     }
+  }
+
+  private captureException(exception: unknown, context: CaptureContext | undefined, handled: boolean) {
+    this.sentryCaptureException(
+      exception,
+      handled ? context : { captureContext: context, mechanism: unhandledMechanism }
+    );
   }
 }

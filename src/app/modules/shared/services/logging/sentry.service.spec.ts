@@ -8,6 +8,9 @@ import type { Event as SentryEvent } from '@sentry/angular';
 import { AppMode } from 'src/app/modules/common-core/models';
 import version from '../../../../../environments/version.json';
 import { LoggedInUser } from '../../../login/models/logged-in-user.model';
+import * as SentryCapacitor from '@sentry/capacitor';
+import { Capacitor } from '@capacitor/core';
+import { initSentryWithFakeTransport } from 'src/app/core/helpers/sentry-test-transport';
 
 describe('SentryService', () => {
   let service: SentryService;
@@ -166,7 +169,7 @@ describe('SentryService', () => {
 
       service.log('Something failed', error, LogLevel.Error, 'TEST_TAG');
 
-      expect(captureExceptionSpy).toHaveBeenCalledWith(error);
+      expect(captureExceptionSpy).toHaveBeenCalledWith(error, undefined);
     });
 
     it('should not capture regular Error with Warning level', () => {
@@ -224,7 +227,28 @@ describe('SentryService', () => {
     });
   });
 
-  describe('Sentry-oppsett', () => {
+  describe('Sentry setup', () => {
+    let sentEvents: SentryEvent[];
+
+    const captureTestEvent = async () => {
+      Sentry.captureMessage('test event');
+      await Sentry.flush();
+      return sentEvents[sentEvents.length - 1];
+    };
+
+    beforeEach(() => {
+      sentEvents = [];
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      spyOn<any>(service, 'sentryInit').and.callFake((options: SentryCapacitor.CapacitorOptions) => {
+        sentEvents = initSentryWithFakeTransport(options, (fakeOptions) =>
+          SentryCapacitor.init(fakeOptions, Sentry.init)
+        );
+      });
+      addBreadcrumbSpy.and.callThrough();
+      captureMessageSpy.and.callThrough();
+      captureExceptionSpy.and.callThrough();
+    });
+
     afterEach(async () => {
       await Sentry.close();
     });
@@ -234,36 +258,46 @@ describe('SentryService', () => {
       { appMode: AppMode.Demo, environment: 'demo regObs' },
       { appMode: AppMode.Test, environment: 'test regObs' },
     ].forEach(({ appMode, environment }) => {
-      it(`setter release, dist og miljø '${environment}' for ${appMode}`, () => {
+      it(`sends events with web release, dist and environment '${environment}' for ${appMode}`, async () => {
         service.configureLogging(appMode);
 
-        const options = Sentry.getClient().getOptions();
-        expect(options.release).toBe(`web@${version.version}`);
-        expect(options.dist).toBe(version.revision);
-        expect(options.environment).toBe(environment);
+        const event = await captureTestEvent();
+
+        expect(event.release).toBe(`web@${version.version}`);
+        expect(event.dist).toBe(version.revision);
+        expect(event.environment).toBe(environment);
       });
     });
 
-    it('initialiserer Sentry bare én gang når appMode ikke endrer seg', () => {
-      service.configureLogging(AppMode.Prod);
-      const client = Sentry.getClient();
-
+    it('sends events with the app release on native platforms', async () => {
+      spyOn(Capacitor, 'getPlatform').and.returnValue('android');
       service.configureLogging(AppMode.Prod);
 
-      expect(Sentry.getClient()).toBe(client);
+      const event = await captureTestEvent();
+
+      expect(event.release).toBe(`app@${version.version}`);
     });
 
-    it('bytter miljø uten å initialisere Sentry på nytt når appMode endres', () => {
+    it('initialises Sentry only once', () => {
       service.configureLogging(AppMode.Prod);
-      const client = Sentry.getClient();
+      service.configureLogging(AppMode.Demo);
+      service.configureLogging(AppMode.Prod);
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      expect((service as any).sentryInit).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends events with the new environment after appMode changes', async () => {
+      service.configureLogging(AppMode.Prod);
       service.configureLogging(AppMode.Demo);
 
-      expect(Sentry.getClient()).toBe(client);
-      expect(client.getOptions().environment).toBe('demo regObs');
+      const event = await captureTestEvent();
+
+      expect(event.environment).toBe('demo regObs');
+      expect(event.release).toBe(`web@${version.version}`);
     });
 
-    it('fanger ikke feil fra BrowserApiErrors, slik at AppErrorHandler er eneste vei for feil i Angular', () => {
+    it('does not capture errors from BrowserApiErrors, so AppErrorHandler is the only path for errors in Angular', () => {
       service.configureLogging(AppMode.Prod);
 
       const integrationNames = Sentry.getClient()
@@ -273,24 +307,38 @@ describe('SentryService', () => {
       expect(integrationNames).not.toContain('BrowserApiErrors');
     });
 
-    it('legger brukerens e-post på hendelser etter setUser', async () => {
-      const sentEvents: SentryEvent[] = [];
-      Sentry.init({
-        dsn: 'https://public@sentry.invalid/1',
-        transport: () => ({ send: () => Promise.resolve({}), flush: () => Promise.resolve(true) }),
-        beforeSend: (event) => {
-          sentEvents.push(event);
-          return event;
-        },
-      });
-      captureExceptionSpy.and.callThrough();
+    it("adds the user's email to events after setUser", async () => {
+      service.configureLogging(AppMode.Prod);
 
       service.setUser({ email: 'test@example.com' } as LoggedInUser);
-      service.log('Feil', new Error('feil med bruker'), LogLevel.Error);
+      service.log('Error', new Error('error with user'), LogLevel.Error);
       await Sentry.flush();
 
       expect(sentEvents.length).toBe(1);
       expect(sentEvents[0].user).toEqual(jasmine.objectContaining({ email: 'test@example.com' }));
+    });
+
+    it('sends an unhandled HttpErrorResponse without an Error inside as an unhandled exception with its message', async () => {
+      service.configureLogging(AppMode.Prod);
+      const httpError = new HttpErrorResponse({
+        status: 503,
+        statusText: 'Service Unavailable',
+        url: 'https://api.regobs.no/v6/Search',
+      });
+
+      service.unhandledError(httpError, 'UnhandledException');
+      await Sentry.flush();
+
+      expect(sentEvents.length).toBe(1);
+      const event = sentEvents[0];
+      expect(event.level).toBe('error');
+      expect(event.extra).toEqual(jasmine.objectContaining({ status: 503, url: 'https://api.regobs.no/v6/Search' }));
+      expect(event.exception.values[0].value).toBe(
+        'Http failure response for https://api.regobs.no/v6/Search: 503 Service Unavailable'
+      );
+      expect(event.exception.values[0].mechanism).toEqual(
+        jasmine.objectContaining({ handled: false, type: 'auto.function.angular.error_handler' })
+      );
     });
   });
 });

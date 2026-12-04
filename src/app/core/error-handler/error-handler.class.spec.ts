@@ -6,6 +6,7 @@ import { AppErrorHandler } from './error-handler.class';
 import { LoggingService } from '../../modules/shared/services/logging/logging.service';
 import { SentryService } from '../../modules/shared/services/logging/sentry.service';
 import { FileLoggingService } from '../../modules/shared/services/logging/file-logging.service';
+import { initSentryWithFakeTransport } from '../helpers/sentry-test-transport';
 
 @Component({
   selector: 'app-throwing',
@@ -42,20 +43,8 @@ describe('AppErrorHandler med Sentry', () => {
   });
 
   beforeEach(() => {
-    sentEvents = [];
     droppedReasons = [];
-    Sentry.init({
-      dsn: 'https://public@sentry.invalid/1',
-      enabled: true,
-      transport: () => ({
-        send: () => Promise.resolve({}),
-        flush: () => Promise.resolve(true),
-      }),
-      beforeSend: (event) => {
-        sentEvents.push(event);
-        return event;
-      },
-    });
+    sentEvents = initSentryWithFakeTransport();
     const client = Sentry.getClient();
     const recordDroppedEvent = client.recordDroppedEvent.bind(client);
     spyOn(client, 'recordDroppedEvent').and.callFake((reason, category, event) => {
@@ -127,15 +116,27 @@ describe('AppErrorHandler med Sentry', () => {
   });
 
   it('fanger fortsatt en uhåndtert promise-avvisning utenfor Angular', async () => {
-    window.dispatchEvent(
-      new PromiseRejectionEvent('unhandledrejection', {
-        promise: Promise.resolve(),
-        reason: new Error('avvist promise'),
-      })
-    );
-    await waitForTimers();
+    // Jasmine sender også unhandledrejection videre til window.onerror, der Sentrys onerror-handler ligger.
+    // Vi kobler den fra i denne testen, slik at bare Sentrys onunhandledrejection-handler kan fange avvisningen.
+    const sentryOnError = window.onerror;
+    window.onerror = () => true;
+    try {
+      window.dispatchEvent(
+        new PromiseRejectionEvent('unhandledrejection', {
+          promise: Promise.resolve(),
+          reason: new Error('avvist promise'),
+        })
+      );
+      await waitForTimers();
+    } finally {
+      window.onerror = sentryOnError;
+    }
 
     expect(sentEvents.length).toBe(1);
     expect(sentEvents[0].exception.values[0].value).toBe('avvist promise');
+    // Viser at det er Sentrys onunhandledrejection-handler som fanget den, ikke onerror.
+    expect(sentEvents[0].exception.values[0].mechanism).toEqual(
+      jasmine.objectContaining({ type: 'auto.browser.global_handlers.onunhandledrejection', handled: false })
+    );
   });
 });

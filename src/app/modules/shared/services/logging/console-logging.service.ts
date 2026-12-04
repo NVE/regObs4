@@ -23,15 +23,15 @@ export class ConsoleLoggingService implements LoggingService {
     this.log(message, error, LogLevel.Error, tag, optionalParams);
   }
 
-  unhandledError(error: Error, tag?: string, message?: string) {
-    this.error(error, tag, message);
+  unhandledError(error: unknown, tag?: string, message?: string) {
+    this.log(message, error, LogLevel.Error, tag);
   }
 
   debug(message: string, tag?: string, optionalParams?: { [key: string]: any }) {
     this.log(message, undefined, LogLevel.Debug, tag, optionalParams);
   }
 
-  log(message?: string, error?: Error, level?: LogLevel, tag?: string, optionalParams?: { [key: string]: any }) {
+  log(message?: string, error?: unknown, level?: LogLevel, tag?: string, optionalParams?: { [key: string]: any }) {
     const logLevel = level || LogLevel.Debug;
     const msg = `[${logLevel.toUpperCase()}]${tag ? '[' + tag + ']' : ''} ${message}`;
     const hasOptionalParams = Object.keys(optionalParams || {}).length > 0;
