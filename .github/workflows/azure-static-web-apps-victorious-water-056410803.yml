@@ -76,12 +76,15 @@ jobs:
           echo "DIST=$(jq -r .revision src/environments/version.json)" >> "$GITHUB_ENV"
       - name: Create Sentry release
         if: env.SENTRY_AUTH_TOKEN != ''
+        continue-on-error: true # A broken Sentry token must not block the beta deploy
         run: npm run sentry:release:new
       - name: Inject source maps
         if: env.SENTRY_AUTH_TOKEN != ''
+        continue-on-error: true # A broken Sentry token must not block the beta deploy
         run: npm run sentry:sourcemaps:inject
       - name: Upload source maps to Sentry
         if: env.SENTRY_AUTH_TOKEN != ''
+        continue-on-error: true # A broken Sentry token must not block the beta deploy
         run: npm run sentry:sourcemaps:upload
       # Release is finalized by the Azure DevOps prod pipeline, not here.
       - name: Delete source maps
