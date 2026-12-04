@@ -47,31 +47,73 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     name: Build and Deploy develop-branch (beta.regobs.no)
+    env:
+      # Only a flag here: the token itself is passed to the Sentry steps alone, so npm ci and third-party actions can't read it.
+      # Without the secret the build still deploys, but no source maps are uploaded.
+      HAS_SENTRY_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
         with:
           submodules: true
+      # Same Node and npm versions as package.json engines and the Azure DevOps pipeline.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json # reads engines.node
+          cache: npm
+      - name: Update npm
+        run: npm install -g npm@^12.2.2
       - name: Create apiKey.json file
         env:
           REGOBS_API_KEY: ${{secrets.REGOBS_APPTOKEN}}
         shell: bash
         run: |
           echo "{\"apiKey\":\"$REGOBS_API_KEY\"}" > ./src/assets/apikey.json
-      - name: Build And Deploy
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: npm run translations:add-nn-app-fallback && npm run create-version-file && npm run build:prod
+      # Same release and dist as the app reports in Sentry.init (see sentry.service.ts).
+      # Debug IDs tie these maps to this exact build, so they don't clash with the Azure DevOps build of the same commit.
+      - name: Read version
+        run: |
+          echo "RELEASE=web@$(jq -r .version src/environments/version.json)" >> "$GITHUB_ENV"
+          echo "DIST=$(jq -r .revision src/environments/version.json)" >> "$GITHUB_ENV"
+      - name: Create Sentry release
+        if: env.HAS_SENTRY_TOKEN == 'true'
+        continue-on-error: true # A broken Sentry token must not block the beta deploy
+        run: npm run sentry:release:new
+        env:
+          # Sentry organization token (org:ci), or a personal token with project:releases scope.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      - name: Inject source maps
+        if: env.HAS_SENTRY_TOKEN == 'true'
+        continue-on-error: true # A broken Sentry token must not block the beta deploy
+        run: npm run sentry:sourcemaps:inject # Runs locally, needs no token
+      - name: Upload source maps to Sentry
+        if: env.HAS_SENTRY_TOKEN == 'true'
+        continue-on-error: true # A broken Sentry token must not block the beta deploy
+        run: npm run sentry:sourcemaps:upload
+        env:
+          # Sentry organization token (org:ci), or a personal token with project:releases scope.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      # Release is finalized by the Azure DevOps prod pipeline, not here.
+      - name: Delete source maps
+        run: npm run sourcemaps:clean
+      # Routes and security headers for Static Web Apps. Must sit in the deployed folder now that the app is prebuilt.
+      - name: Copy staticwebapp.config.json
+        run: cp staticwebapp.config.json www/browser/
+      - name: Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_VICTORIOUS_WATER_056410803 }}
           repo_token: ${{ secrets.GITHUB_TOKEN }} # Used for Github integrations (i.e. PR comments)
           action: 'upload'
-          ###### Repository/Build Configurations - These values can be configured to match your app requirements. ######
+          # Built in the steps above so source maps can be uploaded to Sentry and removed before deploy.
           # For more information regarding Static Web App workflow configurations, please visit: https://aka.ms/swaworkflowconfig
-          app_location: '/' # App source code path
-          # api_location: "api" # Api source code path - optional
-          output_location: 'www/browser' # Built app content directory - optional
-          # app_build_command: For Node.js applications, you can define a custom command to build the static content application.
-          app_build_command: 'npm run translations:add-nn-app-fallback && npm run create-version-file && npm run build:prod'
-          ###### End of Repository/Build Configurations ######
+          app_location: 'www/browser'
+          output_location: ''
+          skip_app_build: true
 
   close_pull_request_job:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'
