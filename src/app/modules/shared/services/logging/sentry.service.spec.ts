@@ -244,6 +244,35 @@ describe('SentryService', () => {
       });
     });
 
+    it('initialiserer Sentry bare én gang når appMode ikke endrer seg', () => {
+      service.configureLogging(AppMode.Prod);
+      const client = Sentry.getClient();
+
+      service.configureLogging(AppMode.Prod);
+
+      expect(Sentry.getClient()).toBe(client);
+    });
+
+    it('bytter miljø uten å initialisere Sentry på nytt når appMode endres', () => {
+      service.configureLogging(AppMode.Prod);
+      const client = Sentry.getClient();
+
+      service.configureLogging(AppMode.Demo);
+
+      expect(Sentry.getClient()).toBe(client);
+      expect(client.getOptions().environment).toBe('demo regObs');
+    });
+
+    it('fanger ikke feil fra BrowserApiErrors, slik at AppErrorHandler er eneste vei for feil i Angular', () => {
+      service.configureLogging(AppMode.Prod);
+
+      const integrationNames = Sentry.getClient()
+        .getOptions()
+        .integrations.map((integration) => integration.name);
+      expect(integrationNames).toContain('GlobalHandlers');
+      expect(integrationNames).not.toContain('BrowserApiErrors');
+    });
+
     it('legger brukerens e-post på hendelser etter setUser', async () => {
       const sentEvents: SentryEvent[] = [];
       Sentry.init({

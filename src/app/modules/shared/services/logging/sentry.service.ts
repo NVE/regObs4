@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { AppMode } from 'src/app/modules/common-core/models';
 import * as Sentry from '@sentry/angular';
+import * as SentryCapacitor from '@sentry/capacitor';
 import { Capacitor } from '@capacitor/core';
 import version from '../../../../../environments/version.json';
 import { settings } from '../../../../../settings';
@@ -24,6 +25,7 @@ const unhandledMechanism = { type: 'auto.function.angular.error_handler', handle
 })
 export class SentryService implements LoggingService {
   private fileLoggingService = inject(FileLoggingService);
+  private sentryClient: Sentry.BrowserClient | undefined;
 
   private getReleaseWithPlatform(): string {
     const platform = Capacitor.getPlatform();
@@ -58,13 +60,31 @@ export class SentryService implements LoggingService {
   }
 
   configureLogging(appMode: AppMode) {
-    Sentry.init({
-      dsn: environment.production ? settings.sentryDsn : undefined,
-      environment: appMode === AppMode.Prod ? 'regObs' : appMode === AppMode.Demo ? 'demo regObs' : 'test regObs',
-      enabled: environment.production,
-      release: this.getReleaseWithPlatform(),
-      dist: version.revision,
-    });
+    const sentryEnvironment =
+      appMode === AppMode.Prod ? 'regObs' : appMode === AppMode.Demo ? 'demo regObs' : 'test regObs';
+
+    // configureLogging kalles både ved oppstart og hver gang appMode endres. Sentry (og det native SDK-et
+    // på iOS og Android) initialiseres bare første gang. Senere bytter vi bare miljø på JavaScript-klienten.
+    // Native krasj får miljøet fra oppstart, og får nytt miljø neste gang appen starter.
+    if (this.sentryClient) {
+      this.sentryClient.getOptions().environment = sentryEnvironment;
+      return;
+    }
+
+    SentryCapacitor.init(
+      {
+        dsn: environment.production ? settings.sentryDsn : undefined,
+        environment: sentryEnvironment,
+        enabled: environment.production,
+        release: this.getReleaseWithPlatform(),
+        dist: version.revision,
+        // Capacitor-SDK-et legger til BrowserApiErrors, som @sentry/angular ellers lar være.
+        // Den ville fanget feil i Angular en gang til ved siden av AppErrorHandler.
+        integrations: (defaults) => defaults.filter((integration) => integration.name !== 'BrowserApiErrors'),
+      },
+      Sentry.init
+    );
+    this.sentryClient = Sentry.getClient();
   }
 
   setUser(user: LoggedInUser) {
