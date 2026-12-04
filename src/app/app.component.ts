@@ -13,13 +13,13 @@ import { FileLoggingService } from './modules/shared/services/logging/file-loggi
 import { AuthService } from 'ionic-appauth';
 import { DraftToRegistrationService } from './core/services/draft/draft-to-registration.service';
 import { BreakpointService } from './core/services/breakpoint.service';
-import { Keyboard } from '@capacitor/keyboard';
 import { SideMenuComponent } from './modules/side-menu/components/side-menu.component';
 import { AsyncPipe } from '@angular/common';
 import { GpsDebugComponent } from './modules/gps-debug/components/gps-debug/gps-debug.component';
 import { RouterLink } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { setStatusBarBackgroundColor } from './utils/color-utils';
+import { showKeyboardAccessoryBar } from './utils/keyboard-utils';
 
 const DEBUG_TAG = 'AppComponent';
 
@@ -81,9 +81,9 @@ export class AppComponent {
     // Set up file logging first if native app
     await this.fileLoggingService.init({});
 
-    if (this.platform.is('ios')) {
-      Keyboard.setAccessoryBarVisible({ isVisible: true });
-    }
+    showKeyboardAccessoryBar().catch((error) =>
+      this.loggingService.error(error, DEBUG_TAG, 'Kunne ikke vise tilbehørslinja over tastaturet')
+    );
 
     const userSettings = await firstValueFrom(this.userSettings.userSetting$);
     const result = await Promise.allSettled(this.initServices(userSettings));
