@@ -14,6 +14,11 @@ import { getHttpErrorResponseMessageAndCode } from 'src/app/core/helpers/http-er
 import { RegistrationDraftErrorCode } from 'src/app/core/services/draft/draft-model';
 import type { CaptureContext } from '@sentry/angular';
 
+type CaptureExceptionHint = Parameters<typeof Sentry.captureException>[1];
+
+// Samme mechanism som Sentrys egen Angular ErrorHandler bruker, så feilen vises som uhåndtert i Sentry.
+const unhandledMechanism = { type: 'auto.function.angular.error_handler', handled: false };
+
 @Injectable({
   providedIn: 'root',
 })
@@ -35,13 +40,17 @@ export class SentryService implements LoggingService {
     Sentry.captureMessage(message, context);
   }
 
-  protected sentryCaptureException(exception: unknown, context?: CaptureContext): void {
-    Sentry.captureException(exception, context);
+  protected sentryCaptureException(exception: unknown, hint?: CaptureExceptionHint): void {
+    Sentry.captureException(exception, hint);
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   error(error: Error, tag?: string, message?: string, optionalParams?: { [key: string]: any }) {
     this.log(message, error, LogLevel.Error, tag, optionalParams);
+  }
+
+  unhandledError(error: unknown, tag?: string, message?: string) {
+    this.logAndCapture(message, error, LogLevel.Error, tag, undefined, false);
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   debug(message: string, tag?: string, optionalParams?: { [key: string]: any }) {
@@ -65,6 +74,18 @@ export class SentryService implements LoggingService {
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   log(message?: string, error?: unknown, level?: LogLevel, tag?: string, optionalParams?: { [key: string]: any }) {
+    this.logAndCapture(message, error, level, tag, optionalParams, true);
+  }
+
+  private logAndCapture(
+    message: string | undefined,
+    error: unknown,
+    level: LogLevel | undefined,
+    tag: string | undefined,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    optionalParams: { [key: string]: any } | undefined,
+    handled: boolean
+  ) {
     this.fileLoggingService.log(message, error as Error, level, tag, optionalParams);
     if (message && (level === LogLevel.Warning || level === LogLevel.Info || level === LogLevel.Error)) {
       const breadcrumb: Sentry.Breadcrumb = {
@@ -111,14 +132,21 @@ export class SentryService implements LoggingService {
 
       // If the HttpErrorResponse contains an actual Error object, use captureException for better stack traces
       if (error.error instanceof Error) {
-        this.sentryCaptureException(error.error, context);
+        this.sentryCaptureException(
+          error.error,
+          handled ? context : { captureContext: context, mechanism: unhandledMechanism }
+        );
       } else {
         this.sentryCaptureMessage(errorMessage, context);
       }
     } else if (error && level === LogLevel.Error) {
       // Assume instance of error, we can add additional if checks if we see that we more custom error objects are
       // thrown and we are getting more "Object captured as exception with keys" events in Sentry
-      this.sentryCaptureException(error);
+      if (handled) {
+        this.sentryCaptureException(error);
+      } else {
+        this.sentryCaptureException(error, { mechanism: unhandledMechanism });
+      }
     }
   }
 }

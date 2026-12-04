@@ -9,6 +9,6 @@ export class AppErrorHandler implements ErrorHandler {
   // enten stille avvist eller forkastet av Dedupe (event_processor). Feil utenfor Angular fanges
   // fortsatt av Sentrys egne globale handlere.
   handleError(error: unknown) {
-    this.loggingService.error(error, 'UnhandledException', 'Unhandled exception occurred in app.');
+    this.loggingService.unhandledError(error, 'UnhandledException', 'Unhandled exception occurred in app.');
   }
 }

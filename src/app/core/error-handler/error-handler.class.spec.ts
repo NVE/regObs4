@@ -99,6 +99,23 @@ describe('AppErrorHandler med Sentry', () => {
     expect(droppedReasons).toEqual([]);
   });
 
+  it('sender en feil kastet i en Angular-handler som uhåndtert, slik Sentrys egen ErrorHandler gjør', async () => {
+    clickThrowingButton(new Error('feil i klikk'));
+    await waitForTimers();
+
+    expect(sentEvents[0].exception.values[0].mechanism).toEqual(
+      jasmine.objectContaining({ handled: false, type: 'auto.function.angular.error_handler' })
+    );
+  });
+
+  it('sender en feil appen logger eksplisitt med LoggingService.error som håndtert', async () => {
+    TestBed.inject(LoggingService).error(new Error('logget feil'), 'Test', 'Feil logget av appen');
+    await waitForTimers();
+
+    expect(sentEvents.length).toBe(1);
+    expect(sentEvents[0].exception.values[0].mechanism.handled).toBeTrue();
+  });
+
   it('fanger fortsatt en feil kastet utenfor Angular', async () => {
     setTimeout(() => {
       throw new Error('feil utenfor Angular');

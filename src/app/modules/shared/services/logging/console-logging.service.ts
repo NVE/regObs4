@@ -23,6 +23,10 @@ export class ConsoleLoggingService implements LoggingService {
     this.log(message, error, LogLevel.Error, tag, optionalParams);
   }
 
+  unhandledError(error: Error, tag?: string, message?: string) {
+    this.error(error, tag, message);
+  }
+
   debug(message: string, tag?: string, optionalParams?: { [key: string]: any }) {
     this.log(message, undefined, LogLevel.Debug, tag, optionalParams);
   }
