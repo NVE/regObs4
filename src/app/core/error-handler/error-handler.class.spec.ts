@@ -1,0 +1,124 @@
+import { Component, ErrorHandler, provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import * as Sentry from '@sentry/browser';
+import type { Event as SentryEvent } from '@sentry/types';
+import { AppErrorHandler } from './error-handler.class';
+import { LoggingService } from '../../modules/shared/services/logging/logging.service';
+import { SentryService } from '../../modules/shared/services/logging/sentry.service';
+import { FileLoggingService } from '../../modules/shared/services/logging/file-logging.service';
+
+@Component({
+  selector: 'app-throwing',
+  template: `<button (click)="throwFromHandler()">Kast</button>`,
+})
+class ThrowingComponent {
+  thrown: unknown;
+
+  throwFromHandler() {
+    throw this.thrown;
+  }
+}
+
+// Kjører feilen gjennom ekte Sentry-SDK (samme standard-integrasjoner som i produksjon) og teller
+// hvor mange hendelser som sendes og hvor mange SDK-en forkaster selv (f.eks. Dedupe -> event_processor).
+describe('AppErrorHandler med Sentry', () => {
+  let sentEvents: SentryEvent[];
+  let droppedReasons: string[];
+  let originalOnError: OnErrorEventHandler;
+  let originalOnUnhandledRejection: typeof window.onunhandledrejection;
+
+  beforeAll(() => {
+    // Jasmine bruker window.onerror for å feile testen ved ukjente feil. Vi fjerner den mens Sentry
+    // eier de globale handlerne, slik at en feil som slipper ut til nettleseren ikke feiler testen.
+    originalOnError = window.onerror;
+    originalOnUnhandledRejection = window.onunhandledrejection;
+    window.onerror = null;
+  });
+
+  afterAll(async () => {
+    await Sentry.close();
+    window.onerror = originalOnError;
+    window.onunhandledrejection = originalOnUnhandledRejection;
+  });
+
+  beforeEach(() => {
+    sentEvents = [];
+    droppedReasons = [];
+    Sentry.init({
+      dsn: 'https://public@sentry.invalid/1',
+      enabled: true,
+      transport: () => ({
+        send: () => Promise.resolve({}),
+        flush: () => Promise.resolve(true),
+      }),
+      beforeSend: (event) => {
+        sentEvents.push(event);
+        return event;
+      },
+    });
+    const client = Sentry.getCurrentHub().getClient();
+    const recordDroppedEvent = client.recordDroppedEvent.bind(client);
+    spyOn(client, 'recordDroppedEvent').and.callFake((reason, category, event) => {
+      droppedReasons.push(reason);
+      recordDroppedEvent(reason, category, event);
+    });
+
+    TestBed.configureTestingModule({
+      rethrowApplicationErrors: false,
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: ErrorHandler, useClass: AppErrorHandler },
+        { provide: LoggingService, useClass: SentryService },
+        { provide: FileLoggingService, useValue: jasmine.createSpyObj('FileLoggingService', ['log']) },
+      ],
+    });
+  });
+
+  function clickThrowingButton(thrown: unknown) {
+    const fixture = TestBed.createComponent(ThrowingComponent);
+    fixture.componentInstance.thrown = thrown;
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement).querySelector('button').click();
+  }
+
+  const waitForTimers = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  it('gir én Sentry-hendelse for en Error kastet i en Angular-handler', async () => {
+    clickThrowingButton(new Error('feil i klikk'));
+    await waitForTimers();
+
+    expect(sentEvents.length).toBe(1);
+    expect(droppedReasons).toEqual([]);
+  });
+
+  it('gir én Sentry-hendelse uten å forkaste en kopi når en ikke-Error kastes i en Angular-handler', async () => {
+    clickThrowingButton('streng kastet i klikk');
+    await waitForTimers();
+
+    expect(sentEvents.length).toBe(1);
+    expect(droppedReasons).toEqual([]);
+  });
+
+  it('fanger fortsatt en feil kastet utenfor Angular', async () => {
+    setTimeout(() => {
+      throw new Error('feil utenfor Angular');
+    });
+    await waitForTimers();
+
+    expect(sentEvents.length).toBe(1);
+    expect(sentEvents[0].exception.values[0].value).toBe('feil utenfor Angular');
+  });
+
+  it('fanger fortsatt en uhåndtert promise-avvisning utenfor Angular', async () => {
+    window.dispatchEvent(
+      new PromiseRejectionEvent('unhandledrejection', {
+        promise: Promise.resolve(),
+        reason: new Error('avvist promise'),
+      })
+    );
+    await waitForTimers();
+
+    expect(sentEvents.length).toBe(1);
+    expect(sentEvents[0].exception.values[0].value).toBe('avvist promise');
+  });
+});
