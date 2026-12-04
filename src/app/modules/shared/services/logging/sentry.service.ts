@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { AppMode } from 'src/app/modules/common-core/models';
-import * as Sentry from '@sentry/browser';
+import * as Sentry from '@sentry/angular';
 import { Capacitor } from '@capacitor/core';
 import version from '../../../../../environments/version.json';
 import { settings } from '../../../../../settings';
@@ -9,11 +9,10 @@ import { LoggedInUser } from '../../../login/models/logged-in-user.model';
 import { LoggingService } from './logging.service';
 import { LogLevel } from './log-level.model';
 import { FileLoggingService } from './file-logging.service';
-import { makeFetchTransport } from '@sentry/browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { getHttpErrorResponseMessageAndCode } from 'src/app/core/helpers/http-error-response-helper';
 import { RegistrationDraftErrorCode } from 'src/app/core/services/draft/draft-model';
-import type { CaptureContext } from '@sentry/types';
+import type { CaptureContext } from '@sentry/angular';
 
 @Injectable({
   providedIn: 'root',
@@ -52,7 +51,6 @@ export class SentryService implements LoggingService {
   configureLogging(appMode: AppMode) {
     Sentry.init({
       dsn: environment.production ? settings.sentryDsn : undefined,
-      transport: makeFetchTransport,
       environment: appMode === AppMode.Prod ? 'regObs' : appMode === AppMode.Demo ? 'demo regObs' : 'test regObs',
       enabled: environment.production,
       release: this.getReleaseWithPlatform(),
@@ -60,25 +58,9 @@ export class SentryService implements LoggingService {
     });
   }
 
-  enable() {
-    Sentry.init({
-      dsn: environment.production ? settings.sentryDsn : undefined,
-      enabled: environment.production,
-    });
-  }
-
-  disable() {
-    Sentry.init({
-      dsn: undefined,
-      enabled: false,
-    });
-  }
-
   setUser(user: LoggedInUser) {
     if (user && user.email) {
-      Sentry.configureScope((scope) => {
-        scope.setUser({ email: user.email });
-      });
+      Sentry.setUser({ email: user.email });
     }
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,7 +1,7 @@
 import { Component, ErrorHandler, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import * as Sentry from '@sentry/browser';
-import type { Event as SentryEvent } from '@sentry/types';
+import * as Sentry from '@sentry/angular';
+import type { Event as SentryEvent } from '@sentry/angular';
 import { AppErrorHandler } from './error-handler.class';
 import { LoggingService } from '../../modules/shared/services/logging/logging.service';
 import { SentryService } from '../../modules/shared/services/logging/sentry.service';
@@ -56,7 +56,7 @@ describe('AppErrorHandler med Sentry', () => {
         return event;
       },
     });
-    const client = Sentry.getCurrentHub().getClient();
+    const client = Sentry.getClient();
     const recordDroppedEvent = client.recordDroppedEvent.bind(client);
     spyOn(client, 'recordDroppedEvent').and.callFake((reason, category, event) => {
       droppedReasons.push(reason);

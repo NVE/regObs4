@@ -18,8 +18,6 @@ export class TestLoggingService implements LoggingService {
   debug(message: string, tag?: string, ...optionalParams: any[]) {}
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   log(message?: string, error?: Error, level?: LogLevel, tag?: string, ...optionalParams: any[]) {}
-  enable() {}
-  disable() {}
 }
 
 export const provideTestLogger = () => {

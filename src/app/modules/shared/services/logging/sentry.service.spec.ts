@@ -3,6 +3,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { SentryService } from './sentry.service';
 import { FileLoggingService } from './file-logging.service';
 import { LogLevel } from './log-level.model';
+import * as Sentry from '@sentry/angular';
+import type { Event as SentryEvent } from '@sentry/angular';
+import { AppMode } from 'src/app/modules/common-core/models';
+import version from '../../../../../environments/version.json';
+import { LoggedInUser } from '../../../login/models/logged-in-user.model';
 
 describe('SentryService', () => {
   let service: SentryService;
@@ -216,6 +221,47 @@ describe('SentryService', () => {
       service.log('Message', error, LogLevel.Error, 'TAG', { extra: 'data' });
 
       expect(fileLoggingService.log).toHaveBeenCalledWith('Message', error, LogLevel.Error, 'TAG', { extra: 'data' });
+    });
+  });
+
+  describe('Sentry-oppsett', () => {
+    afterEach(async () => {
+      await Sentry.close();
+    });
+
+    [
+      { appMode: AppMode.Prod, environment: 'regObs' },
+      { appMode: AppMode.Demo, environment: 'demo regObs' },
+      { appMode: AppMode.Test, environment: 'test regObs' },
+    ].forEach(({ appMode, environment }) => {
+      it(`setter release, dist og miljø '${environment}' for ${appMode}`, () => {
+        service.configureLogging(appMode);
+
+        const options = Sentry.getClient().getOptions();
+        expect(options.release).toBe(`web@${version.version}`);
+        expect(options.dist).toBe(version.revision);
+        expect(options.environment).toBe(environment);
+      });
+    });
+
+    it('legger brukerens e-post på hendelser etter setUser', async () => {
+      const sentEvents: SentryEvent[] = [];
+      Sentry.init({
+        dsn: 'https://public@sentry.invalid/1',
+        transport: () => ({ send: () => Promise.resolve({}), flush: () => Promise.resolve(true) }),
+        beforeSend: (event) => {
+          sentEvents.push(event);
+          return event;
+        },
+      });
+      captureExceptionSpy.and.callThrough();
+
+      service.setUser({ email: 'test@example.com' } as LoggedInUser);
+      service.log('Feil', new Error('feil med bruker'), LogLevel.Error);
+      await Sentry.flush();
+
+      expect(sentEvents.length).toBe(1);
+      expect(sentEvents[0].user).toEqual(jasmine.objectContaining({ email: 'test@example.com' }));
     });
   });
 });

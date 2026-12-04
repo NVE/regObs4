@@ -17,6 +17,4 @@ export abstract class LoggingService {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     optionalParams?: { [key: string]: any }
   ): void;
-  abstract enable(): void;
-  abstract disable(): void;
 }

@@ -15,10 +15,6 @@ import { LoggedInUser } from '../../../login/models/logged-in-user.model';
 export class ConsoleLoggingService implements LoggingService {
   constructor() {}
 
-  enable(): void {}
-
-  disable(): void {}
-
   configureLogging(appMode: AppMode): void {}
 
   setUser(user: LoggedInUser): void {}
