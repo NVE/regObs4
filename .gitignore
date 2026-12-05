@@ -49,3 +49,4 @@ resources/ios/**/*
 resources/android/**/*
 # Sentry Config File
 .sentryclirc
+AGENTS.local.md

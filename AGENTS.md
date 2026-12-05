@@ -11,3 +11,5 @@ Read the relevant scoped guidance before changing the corresponding files:
 - [CI-injected secrets](.github/instructions/ci-secrets.instructions.md)
 - [Translations](.github/instructions/translations.instructions.md)
 - [Release workflow](.github/instructions/release-workflow.instructions.md)
+
+Personal setup, if present: `AGENTS.local.md`.
