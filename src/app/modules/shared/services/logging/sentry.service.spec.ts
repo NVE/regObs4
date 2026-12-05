@@ -336,6 +336,18 @@ describe('SentryService', () => {
       expect(sentEvents[0].user).toEqual(jasmine.objectContaining({ email: 'test@example.com' }));
     });
 
+    it('removes the user from events after logout', async () => {
+      service.configureLogging(AppMode.Prod);
+
+      service.setUser({ isLoggedIn: true, email: 'test@example.com' });
+      service.setUser({ isLoggedIn: false });
+      service.log('Error', new Error('error after logout'), LogLevel.Error);
+      await Sentry.flush();
+
+      expect(sentEvents.length).toBe(1);
+      expect(sentEvents[0].user?.email).toBeUndefined();
+    });
+
     it('sends an unhandled HttpErrorResponse without an Error inside as an unhandled exception with its message', async () => {
       service.configureLogging(AppMode.Prod);
       const httpError = new HttpErrorResponse({

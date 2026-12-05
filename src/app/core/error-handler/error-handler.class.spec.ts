@@ -25,6 +25,7 @@ class ThrowingComponent {
 describe('AppErrorHandler med Sentry', () => {
   let sentEvents: SentryEvent[];
   let droppedReasons: string[];
+  let consoleErrorSpy: jasmine.Spy;
 
   // Ikke sett window.onerror eller window.onunhandledrejection tilbake etter testene. Sentry kobler seg på
   // dem bare én gang per side, så da ville Sentry mistet handlerne sine i suitene som kjører etterpå.
@@ -33,6 +34,7 @@ describe('AppErrorHandler med Sentry', () => {
   });
 
   beforeEach(() => {
+    consoleErrorSpy = spyOn(console, 'error');
     droppedReasons = [];
     sentEvents = initSentryWithFakeTransport();
     const client = Sentry.getClient();
@@ -86,6 +88,14 @@ describe('AppErrorHandler med Sentry', () => {
     expect(sentEvents[0].exception.values[0].mechanism).toEqual(
       jasmine.objectContaining({ handled: false, type: 'auto.function.angular.error_handler' })
     );
+  });
+
+  it('skriver en feil kastet i en Angular-handler til konsollen, siden den ikke kastes videre', async () => {
+    const error = new Error('feil i klikk');
+    clickThrowingButton(error);
+    await waitForTimers();
+
+    expect(consoleErrorSpy).toHaveBeenCalledWith(error);
   });
 
   it('sender en feil appen logger eksplisitt med LoggingService.error som håndtert', async () => {

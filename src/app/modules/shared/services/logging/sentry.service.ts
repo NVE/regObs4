@@ -95,9 +95,8 @@ export class SentryService implements LoggingService {
   }
 
   setUser(user: LoggedInUser) {
-    if (user && user.email) {
-      Sentry.setUser({ email: user.email });
-    }
+    // Fjern brukeren ved utlogging, ellers følger forrige brukers e-post med på hendelser og native krasj
+    Sentry.setUser(user?.email ? { email: user.email } : null);
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   log(message?: string, error?: unknown, level?: LogLevel, tag?: string, optionalParams?: { [key: string]: any }) {
