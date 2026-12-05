@@ -31,6 +31,8 @@ describe('AppErrorHandler med Sentry', () => {
   beforeAll(() => {
     // Jasmine bruker window.onerror for å feile testen ved ukjente feil. Vi fjerner den mens Sentry
     // eier de globale handlerne, slik at en feil som slipper ut til nettleseren ikke feiler testen.
+    // Det må skje før første Sentry.init: Sentry husker forrige window.onerror én gang per side og kaller
+    // den etterpå, så den kan ikke kobles fra i én enkelt test.
     originalOnError = window.onerror;
     originalOnUnhandledRejection = window.onunhandledrejection;
     window.onerror = null;

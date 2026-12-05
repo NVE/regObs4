@@ -81,13 +81,14 @@ export class AppComponent {
     // Set up file logging first if native app
     await this.fileLoggingService.init({});
 
-    showKeyboardAccessoryBar().catch((error) =>
-      this.loggingService.error(error, DEBUG_TAG, 'Kunne ikke vise tilbehørslinja over tastaturet')
-    );
-
     const userSettings = await firstValueFrom(this.userSettings.userSetting$);
     const result = await Promise.allSettled(this.initServices(userSettings));
     this.logIfError(result);
+
+    // Etter initServices, så Sentry er startet hvis kallet feiler
+    showKeyboardAccessoryBar().catch((error) =>
+      this.loggingService.error(error, DEBUG_TAG, 'Kunne ikke vise tilbehørslinja over tastaturet')
+    );
 
     this.breakpointService.onResize(this.platform.width());
 

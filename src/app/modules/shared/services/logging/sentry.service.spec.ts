@@ -250,6 +250,7 @@ describe('SentryService', () => {
     });
 
     afterEach(async () => {
+      Sentry.setUser(null);
       await Sentry.close();
     });
 
