@@ -198,7 +198,8 @@ steps:
       configuration: 'Release'
       sdk: 'iphoneos'
       xcodeVersion: '26'
-      xcWorkspacePath: '$(system.defaultworkingdirectory)/ios/App/App.xcworkspace'
+      # iOS-prosjektet bruker Swift Package Manager (ikke CocoaPods), så vi bygger prosjektfilen direkte
+      xcWorkspacePath: '$(system.defaultworkingdirectory)/ios/App/App.xcodeproj'
       scheme: 'App'
       packageApp: true
       archivePath: '$(system.defaultworkingdirectory)/ios/build/outputs'
@@ -211,6 +212,13 @@ steps:
       teamId: '43L5B5X2PE'
       signingIdentity: '$(APPLE_CERTIFICATE_SIGNING_IDENTITY)'
       provisioningProfileUuid: '$(APPLE_PROV_PROFILE_UUID)'
+
+  # Sentry trenger dSYM-filene fra arkivet for å vise lesbare stack traces for native krasj på iOS
+  - task: Npm@1
+    displayName: 'Upload iOS dSYM files to Sentry'
+    inputs:
+      command: custom
+      customCommand: 'run sentry:debug-files:upload'
 
   - task: JavaToolInstaller@1
     inputs:

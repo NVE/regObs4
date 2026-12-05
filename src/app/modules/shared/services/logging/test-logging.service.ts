@@ -14,12 +14,11 @@ export class TestLoggingService implements LoggingService {
   setUser(user: LoggedInUser) {}
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   error(error: Error, tag?: string, message?: string, ...optionalParams: any[]) {}
+  unhandledError(error: unknown, tag?: string, message?: string) {}
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   debug(message: string, tag?: string, ...optionalParams: any[]) {}
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   log(message?: string, error?: Error, level?: LogLevel, tag?: string, ...optionalParams: any[]) {}
-  enable() {}
-  disable() {}
 }
 
 export const provideTestLogger = () => {

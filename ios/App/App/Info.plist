@@ -91,5 +91,7 @@
     <string>This app uses the device compass to show the direction you are facing as an arrow on your position in the map.</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
+    <key>CAPACITOR_DEBUG</key>
+    <string>$(CAPACITOR_DEBUG)</string>
   </dict>
 </plist>

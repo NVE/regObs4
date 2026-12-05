@@ -5,7 +5,14 @@
     "types": ["cordova", "leaflet", "leaflet-draw", "leaflet.markercluster", "geojson"]
   },
   "include": ["**/*.d.ts", "**/*.ts", "environments/version.json"],
-  "exclude": ["**/*.spec.ts", "test.ts", "**/*.worker.ts", "app/core/helpers/spied.ts", "global-polyfill.ts"]
+  "exclude": [
+    "**/*.spec.ts",
+    "test.ts",
+    "**/*.worker.ts",
+    "app/core/helpers/spied.ts",
+    "app/core/helpers/sentry-test-transport.ts",
+    "global-polyfill.ts"
+  ]
   // "angularCompilerOptions": {
   //   "extendedDiagnostics": {
   //     "checks": {

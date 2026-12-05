@@ -1,0 +1,3 @@
+// Brukes bare av Debug-konfigurasjonen i App.xcodeproj. Capacitor leser CAPACITOR_DEBUG fra Info.plist og lar
+// Safari Web Inspector koble til WebViewen. Ikke bruk denne fila i Release, da kan App Store-bygget inspiseres.
+CAPACITOR_DEBUG = true
