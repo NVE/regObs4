@@ -1,4 +1,4 @@
-import { Component, ErrorHandler, provideZonelessChangeDetection } from '@angular/core';
+import { Component, ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import * as Sentry from '@sentry/angular';
 import type { Event as SentryEvent } from '@sentry/angular';
@@ -25,15 +25,11 @@ class ThrowingComponent {
 describe('AppErrorHandler med Sentry', () => {
   let sentEvents: SentryEvent[];
   let droppedReasons: string[];
-  let originalOnUnhandledRejection: typeof window.onunhandledrejection;
 
-  beforeAll(() => {
-    originalOnUnhandledRejection = window.onunhandledrejection;
-  });
-
+  // Ikke sett window.onerror eller window.onunhandledrejection tilbake etter testene. Sentry kobler seg på
+  // dem bare én gang per side, så da ville Sentry mistet handlerne sine i suitene som kjører etterpå.
   afterAll(async () => {
     await Sentry.close();
-    window.onunhandledrejection = originalOnUnhandledRejection;
   });
 
   beforeEach(() => {
@@ -47,9 +43,10 @@ describe('AppErrorHandler med Sentry', () => {
     });
 
     TestBed.configureTestingModule({
+      // TestBed kaster som standard feil fra ErrorHandler videre, slik at testen feiler. Vi slår det av,
+      // så feilen bare går gjennom AppErrorHandler, slik den gjør i appen.
       rethrowApplicationErrors: false,
       providers: [
-        provideZonelessChangeDetection(),
         { provide: ErrorHandler, useClass: AppErrorHandler },
         { provide: LoggingService, useClass: SentryService },
         { provide: FileLoggingService, useValue: jasmine.createSpyObj('FileLoggingService', ['log']) },
