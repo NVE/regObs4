@@ -180,6 +180,23 @@ describe('SentryService', () => {
       expect(captureExceptionSpy).not.toHaveBeenCalled();
       expect(captureMessageSpy).not.toHaveBeenCalled();
     });
+
+    [0, false, '', null, undefined].forEach((thrown) => {
+      it(`should capture an unhandled error even when the thrown value is ${JSON.stringify(thrown)}`, () => {
+        service.unhandledError(thrown, 'TEST_TAG', 'Unhandled');
+
+        expect(captureExceptionSpy).toHaveBeenCalledWith(
+          thrown,
+          jasmine.objectContaining({ mechanism: jasmine.objectContaining({ handled: false }) })
+        );
+      });
+    });
+
+    it('should not capture an explicit error log without an error', () => {
+      service.log('Something failed', undefined, LogLevel.Error, 'TEST_TAG');
+
+      expect(captureExceptionSpy).not.toHaveBeenCalled();
+    });
   });
 
   describe('Breadcrumb handling', () => {

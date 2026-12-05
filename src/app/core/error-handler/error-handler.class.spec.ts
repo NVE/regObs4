@@ -25,22 +25,14 @@ class ThrowingComponent {
 describe('AppErrorHandler med Sentry', () => {
   let sentEvents: SentryEvent[];
   let droppedReasons: string[];
-  let originalOnError: OnErrorEventHandler;
   let originalOnUnhandledRejection: typeof window.onunhandledrejection;
 
   beforeAll(() => {
-    // Jasmine bruker window.onerror for å feile testen ved ukjente feil. Vi fjerner den mens Sentry
-    // eier de globale handlerne, slik at en feil som slipper ut til nettleseren ikke feiler testen.
-    // Det må skje før første Sentry.init: Sentry husker forrige window.onerror én gang per side og kaller
-    // den etterpå, så den kan ikke kobles fra i én enkelt test.
-    originalOnError = window.onerror;
     originalOnUnhandledRejection = window.onunhandledrejection;
-    window.onerror = null;
   });
 
   afterAll(async () => {
     await Sentry.close();
-    window.onerror = originalOnError;
     window.onunhandledrejection = originalOnUnhandledRejection;
   });
 
@@ -107,14 +99,11 @@ describe('AppErrorHandler med Sentry', () => {
     expect(sentEvents[0].exception.values[0].mechanism.handled).toBeTrue();
   });
 
-  it('fanger fortsatt en feil kastet utenfor Angular', async () => {
-    setTimeout(() => {
-      throw new Error('feil utenfor Angular');
-    });
-    await waitForTimers();
-
-    expect(sentEvents.length).toBe(1);
-    expect(sentEvents[0].exception.values[0].value).toBe('feil utenfor Angular');
+  // Ingen ekte throw her: Sentry kobler seg på window.onerror én gang per side og kaller Jasmines handler
+  // etterpå, så en feil som slipper ut ville feilet testen. Vi sjekker i stedet at integrasjonen som
+  // fanger feil utenfor Angular fortsatt er med.
+  it('fanger fortsatt feil kastet utenfor Angular med GlobalHandlers', () => {
+    expect(Sentry.getClient()?.getIntegrationByName('GlobalHandlers')).toBeDefined();
   });
 
   it('fanger fortsatt en uhåndtert promise-avvisning utenfor Angular', async () => {

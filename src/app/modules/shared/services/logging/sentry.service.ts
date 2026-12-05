@@ -166,7 +166,9 @@ export class SentryService implements LoggingService {
         // En melding kan ikke ha mechanism, så en uhåndtert feil sendes som exception med samme tekst.
         this.captureException(errorMessage, context, handled);
       }
-    } else if (error && level === LogLevel.Error) {
+    } else if ((error || !handled) && level === LogLevel.Error) {
+      // En uhåndtert feil sendes også når verdien som ble kastet er falsy (0, '', null, undefined),
+      // siden AppErrorHandler ikke kaster den videre og ingen andre fanger den.
       // Assume instance of error, we can add additional if checks if we see that we more custom error objects are
       // thrown and we are getting more "Object captured as exception with keys" events in Sentry
       this.captureException(error, undefined, handled);
