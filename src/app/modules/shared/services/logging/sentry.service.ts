@@ -26,6 +26,26 @@ const sentryEnvironments: Record<AppMode, string> = {
   [AppMode.Test]: 'test regObs',
 };
 
+/**
+ * LoggingService for produksjonsbygg (se app.providers.ts). Utviklingsbygg bruker ConsoleLoggingService.
+ *
+ * Logging går til tre steder:
+ *
+ * - **Sentry i JavaScript (`@sentry/angular`)**: Feil på error-nivå blir hendelser i Sentry. Meldinger på
+ *   info-, warning- og error-nivå blir breadcrumbs som følger med neste hendelse. HTTP-feil gjøres om til
+ *   lesbare hendelser, og status 0 (uten nett) blir bare en warning-breadcrumb.
+ * - **Native Sentry på iOS og Android (`@sentry/capacitor`)**: `SentryCapacitor.init(options, Sentry.init)`
+ *   starter både JavaScript-SDK-et og det native SDK-et med samme DSN, release og miljø. Det native SDK-et
+ *   rapporterer krasj i native kode, som JavaScript ikke ser. Bruker, breadcrumbs og tags synkroniseres til
+ *   det native SDK-et, så de følger med native krasj. På web starter bare JavaScript-SDK-et. Krasj før
+ *   `configureLogging` er kalt, rapporteres ikke, siden det native SDK-et startes fra JavaScript.
+ * - **FileLoggingService**: Alt, også debug, logges til fil på telefonen, slik at brukeren kan sende loggen
+ *   på e-post fra appen. På web skrives det ikke til fil.
+ *
+ * Sentry sender bare hendelser i produksjonsbygg (`enabled: environment.production`).
+ * Feil som ingen fanger, kommer via AppErrorHandler til `unhandledError`, eller fanges av Sentrys egne
+ * globale handlere hvis de skjer utenfor Angular.
+ */
 @Injectable({
   providedIn: 'root',
 })
