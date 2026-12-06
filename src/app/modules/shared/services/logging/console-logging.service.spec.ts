@@ -1,12 +1,28 @@
-// import { TestBed } from '@angular/core/testing';
+import { ConsoleLoggingService } from './console-logging.service';
 
-// import { ConsoleLoggingService } from './console-logging.service';
+describe('ConsoleLoggingService', () => {
+  let service: ConsoleLoggingService;
+  let consoleErrorSpy: jasmine.Spy;
 
-// describe('ConsoleLoggingService', () => {
-//   beforeEach(() => TestBed.configureTestingModule({}));
+  beforeEach(() => {
+    service = new ConsoleLoggingService();
+    consoleErrorSpy = spyOn(console, 'error');
+  });
 
-//   it('should be created', () => {
-//     const service: ConsoleLoggingService = TestBed.get(ConsoleLoggingService);
-//     expect(service).toBeTruthy();
-//   });
-// });
+  it('writes an unhandled error to the console once', () => {
+    const error = new Error('uhåndtert');
+
+    service.unhandledError(error, 'TEST_TAG', 'Unhandled');
+
+    expect(consoleErrorSpy.calls.allArgs().filter(([arg]) => arg === error).length).toBe(1);
+  });
+
+  // AppErrorHandler kaster ikke feilen videre, så verdien vises ingen andre steder.
+  [0, false, '', null, undefined].forEach((thrown) => {
+    it(`writes an unhandled value to the console even when it is ${JSON.stringify(thrown)}`, () => {
+      service.unhandledError(thrown, 'TEST_TAG', 'Unhandled');
+
+      expect(consoleErrorSpy).toHaveBeenCalledWith(thrown);
+    });
+  });
+});

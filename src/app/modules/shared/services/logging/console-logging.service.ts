@@ -24,7 +24,10 @@ export class ConsoleLoggingService implements LoggingService {
   }
 
   unhandledError(error: unknown, tag?: string, message?: string) {
-    this.log(message, error, LogLevel.Error, tag);
+    this.log(message, undefined, LogLevel.Error, tag);
+    // Skriv verdien ubetinget, også når den er falsy (0, '', null, undefined). AppErrorHandler kaster den ikke
+    // videre, så den vises ingen andre steder.
+    console.error(error);
   }
 
   debug(message: string, tag?: string, optionalParams?: { [key: string]: any }) {
