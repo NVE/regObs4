@@ -79,6 +79,13 @@ npx cap sync ios
 `npx cap sync ios` oppdaterer pakkelista i `ios/App/CapApp-SPM` ut fra pluginene i `node_modules`. Xcode henter pakkene selv
 når prosjektet åpnes. Hvis Xcode ikke finner en pakke, prøv File > Packages > Reset Package Caches.
 
+Hvis du har brukt prosjektet med CocoaPods før, ligger det igjen filer som git ignorerer. Lukk Xcode og slett dem, og åpne
+prosjektet med `npx cap open ios` (ikke `App.xcworkspace` fra nylig brukte prosjekter):
+
+```
+rm -rf ios/App/App.xcworkspace ios/App/Pods ios/App/Podfile.lock
+```
+
 #### Ved vanlig kjøring / debugging
 
 ```

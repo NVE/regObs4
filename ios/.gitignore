@@ -1,6 +1,8 @@
 App/build
 App/Pods
 App/Podfile.lock
+# Gammel CocoaPods-workspace. Xcode kan lage den på nytt hvis den åpnes fra nylig brukte prosjekter.
+App/App.xcworkspace
 App/App/public
 DerivedData
 xcuserdata
