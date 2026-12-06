@@ -118,6 +118,25 @@ export class SentryService implements LoggingService {
     handled: boolean
   ) {
     this.fileLoggingService.log(message, error as Error, level, tag, optionalParams);
+    // HTTP-feil på warning- eller error-nivå får egen behandling under
+    const http =
+      error instanceof HttpErrorResponse && (level == LogLevel.Warning || level == LogLevel.Error)
+        ? getHttpErrorResponseMessageAndCode(error)
+        : undefined;
+
+    // Status 0 betyr som regel at brukeren er uten nett, noe som er normalt ute i felt.
+    // Vi lagrer det som én warning-breadcrumb i stedet for å lage en egen hendelse i Sentry,
+    // og uten en breadcrumb på error-nivå i tillegg.
+    if (error instanceof HttpErrorResponse && http?.code === RegistrationDraftErrorCode.NoNetworkOrTimedOut) {
+      this.sentryAddBreadcrumb({
+        category: tag,
+        message: message ? `${message}: ${http.message}` : http.message,
+        level: 'warning',
+        data: { ...optionalParams, status: error.status, statusText: error.statusText, url: error.url },
+      });
+      return;
+    }
+
     if (message && (level === LogLevel.Warning || level === LogLevel.Info || level === LogLevel.Error)) {
       const breadcrumb: Sentry.Breadcrumb = {
         category: tag,
@@ -133,12 +152,11 @@ export class SentryService implements LoggingService {
     }
 
     // Handle HttpErrorResponse separately for both Error and Warning levels
-    if (error instanceof HttpErrorResponse && (level == LogLevel.Warning || level == LogLevel.Error)) {
+    if (error instanceof HttpErrorResponse && http) {
       // Angular HttpErrorResponses are not instance of Error and are just logged as
       // "Object captured as exception with keys: error, headers, message, name, ok" in Sentry.
       // See https://github.com/getsentry/sentry-javascript/issues/2292.
       // Here we turn the HttpErrorResponse into useful info for Sentry.
-      const { message: errorMessage, code } = getHttpErrorResponseMessageAndCode(error);
       const extra = {
         status: error.status,
         statusText: error.statusText,
@@ -147,28 +165,16 @@ export class SentryService implements LoggingService {
         url: error.url,
       };
 
-      // Status 0 betyr som regel at brukeren er uten nett, noe som er normalt ute i felt.
-      // Vi lagrer det som en warning-breadcrumb i stedet for å lage en egen hendelse i Sentry.
-      if (code === RegistrationDraftErrorCode.NoNetworkOrTimedOut) {
-        this.sentryAddBreadcrumb({
-          category: tag,
-          message: errorMessage,
-          level: 'warning',
-          data: { ...optionalParams, status: error.status, statusText: error.statusText, url: error.url },
-        });
-        return;
-      }
-
       const context: CaptureContext = { level, extra };
 
       // If the HttpErrorResponse contains an actual Error object, use captureException for better stack traces
       if (error.error instanceof Error) {
         this.captureException(error.error, context, handled);
       } else if (handled) {
-        this.sentryCaptureMessage(errorMessage, context);
+        this.sentryCaptureMessage(http.message, context);
       } else {
         // En melding kan ikke ha mechanism, så en uhåndtert feil sendes som exception med samme tekst.
-        this.captureException(errorMessage, context, handled);
+        this.captureException(http.message, context, handled);
       }
     } else if ((error || !handled) && level === LogLevel.Error) {
       // En uhåndtert feil sendes også når verdien som ble kastet er falsy (0, '', null, undefined),

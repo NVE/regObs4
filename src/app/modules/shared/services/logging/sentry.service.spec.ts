@@ -135,6 +135,30 @@ describe('SentryService', () => {
       );
     });
 
+    it("logs status 0 with the caller's message as one warning breadcrumb", () => {
+      const httpError = new HttpErrorResponse({
+        status: 0,
+        statusText: 'Unknown Error',
+        url: 'https://api.regobs.no/v6/Search',
+        error: new ProgressEvent('error'),
+      });
+
+      service.unhandledError(httpError, 'UnhandledException', 'Unhandled exception occurred in app.');
+
+      expect(captureExceptionSpy).not.toHaveBeenCalled();
+      expect(addBreadcrumbSpy.calls.allArgs()).toEqual([
+        [
+          jasmine.objectContaining({
+            category: 'UnhandledException',
+            message:
+              'Unhandled exception occurred in app.: Http failure response for https://api.regobs.no/v6/Search: 0 Unknown Error',
+            level: 'warning',
+            data: jasmine.objectContaining({ status: 0, url: 'https://api.regobs.no/v6/Search' }),
+          }),
+        ],
+      ]);
+    });
+
     it('still captures 5xx responses at error level', () => {
       const httpError = new HttpErrorResponse({
         status: 503,
