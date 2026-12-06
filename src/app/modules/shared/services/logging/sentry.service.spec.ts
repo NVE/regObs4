@@ -192,6 +192,15 @@ describe('SentryService', () => {
       });
     });
 
+    it('writes an unhandled error to the console, also before Sentry is started', () => {
+      const consoleErrorSpy = spyOn(console, 'error');
+      const error = new Error('uhåndtert');
+
+      service.unhandledError(error, 'TEST_TAG', 'Unhandled');
+
+      expect(consoleErrorSpy).toHaveBeenCalledWith(error);
+    });
+
     it('should not capture an explicit error log without an error', () => {
       service.log('Something failed', undefined, LogLevel.Error, 'TEST_TAG');
 

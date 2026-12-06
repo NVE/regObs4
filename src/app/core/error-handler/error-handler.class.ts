@@ -9,10 +9,7 @@ export class AppErrorHandler implements ErrorHandler {
   // enten stille avvist eller forkastet av Dedupe (event_processor). Feil utenfor Angular fanges
   // fortsatt av Sentrys egne globale handlere.
   handleError(error: unknown) {
+    // LoggingService skriver også feilen til konsollen, siden den ikke kastes videre.
     this.loggingService.unhandledError(error, 'UnhandledException', 'Unhandled exception occurred in app.');
-    // Siden feilen ikke kastes videre, skriver vi den til konsollen selv, slik Angular og Sentry sin egen
-    // ErrorHandler gjør. Ellers vises den ingen steder i produksjon, og feil før Sentry er startet forsvinner.
-    // eslint-disable-next-line no-console
-    console.error(error);
   }
 }

@@ -6,6 +6,7 @@ import { AppErrorHandler } from './error-handler.class';
 import { LoggingService } from '../../modules/shared/services/logging/logging.service';
 import { SentryService } from '../../modules/shared/services/logging/sentry.service';
 import { FileLoggingService } from '../../modules/shared/services/logging/file-logging.service';
+import { ConsoleLoggingService } from '../../modules/shared/services/logging/console-logging.service';
 import { initSentryWithFakeTransport } from '../helpers/sentry-test-transport';
 
 @Component({
@@ -136,5 +137,26 @@ describe('AppErrorHandler med Sentry', () => {
     expect(sentEvents[0].exception.values[0].mechanism).toEqual(
       jasmine.objectContaining({ type: 'auto.browser.global_handlers.onunhandledrejection', handled: false })
     );
+  });
+});
+
+describe('AppErrorHandler i utvikling', () => {
+  it('skriver en feil kastet i en Angular-handler til konsollen bare én gang', () => {
+    const consoleErrorSpy = spyOn(console, 'error');
+    TestBed.configureTestingModule({
+      rethrowApplicationErrors: false,
+      providers: [
+        { provide: ErrorHandler, useClass: AppErrorHandler },
+        { provide: LoggingService, useClass: ConsoleLoggingService },
+      ],
+    });
+    const error = new Error('feil i klikk');
+
+    const fixture = TestBed.createComponent(ThrowingComponent);
+    fixture.componentInstance.thrown = error;
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement).querySelector('button').click();
+
+    expect(consoleErrorSpy.calls.allArgs().filter(([arg]) => arg === error).length).toBe(1);
   });
 });

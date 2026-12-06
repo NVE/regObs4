@@ -64,6 +64,11 @@ export class SentryService implements LoggingService {
 
   unhandledError(error: unknown, tag?: string, message?: string) {
     this.logAndCapture(message, error, LogLevel.Error, tag, undefined, false);
+    // AppErrorHandler kaster ikke feilen videre, så vi skriver den til konsollen selv, slik Angular og Sentry sin
+    // egen ErrorHandler gjør. Ellers vises den ingen steder i produksjon, og feil før Sentry er startet forsvinner.
+    // ConsoleLoggingService skriver den selv i utvikling.
+    // eslint-disable-next-line no-console
+    console.error(error);
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   debug(message: string, tag?: string, optionalParams?: { [key: string]: any }) {
