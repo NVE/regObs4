@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Platform } from '@ionic/angular';
+import { NEVER, Subject } from 'rxjs';
+import { MyPageData } from 'src/app/modules/common-regobs-api/models';
 import { RegobsAuthService } from '../../../modules/auth/services/regobs-auth.service';
 import { LoggingService } from '../../../modules/shared/services/logging/logging.service';
 import { TestLoggingService } from '../../../modules/shared/services/logging/test-logging.service';
@@ -51,5 +53,44 @@ describe('DataMarshallService.backgroundFetchUpdate', () => {
 
     await expectAsync(service.backgroundFetchUpdate()).toBeResolved();
     expect(errorSpy).toHaveBeenCalledWith(error, 'DataMarshallService', jasmine.any(String));
+  });
+});
+
+describe('DataMarshallService Sentry-bruker', () => {
+  let service: DataMarshallService;
+  let loggingService: LoggingService;
+  let myPageData$: Subject<MyPageData | undefined>;
+
+  beforeEach(() => {
+    myPageData$ = new Subject<MyPageData | undefined>();
+
+    TestBed.configureTestingModule({
+      providers: [
+        DataMarshallService,
+        { provide: WarningService, useValue: {} },
+        { provide: TripLoggerService, useValue: {} },
+        { provide: UserSettingService, useValue: { appModeLanguageAndCurrentGeoHazard$: NEVER, appMode$: NEVER } },
+        { provide: RegobsAuthService, useValue: { myPageData$ } },
+        { provide: Platform, useValue: { pause: NEVER, resume: NEVER } },
+        { provide: Router, useValue: {} },
+        { provide: LoggingService, useClass: TestLoggingService },
+      ],
+    });
+    service = TestBed.inject(DataMarshallService);
+    loggingService = TestBed.inject(LoggingService);
+  });
+
+  it('setter observatør-ID-en som bruker ved innlogging og fjerner den ved utlogging', () => {
+    const setUserSpy = spyOn(loggingService, 'setUser');
+    service.init();
+
+    // Innlogget: Min side-data med observatør-ID
+    myPageData$.next({ ObserverId: 1234 });
+    expect(setUserSpy).toHaveBeenCalledWith(1234);
+
+    // Utlogget: myPageData$ gir undefined
+    myPageData$.next(undefined);
+    expect(setUserSpy).toHaveBeenCalledWith(undefined);
+    expect(setUserSpy).toHaveBeenCalledTimes(2);
   });
 });
