@@ -21,6 +21,8 @@ android {
     }
     buildTypes {
         release {
+            // Slår vi på R8 (minifyEnabled true), må mapping-filen lastes opp til Sentry med Sentry Android Gradle Plugin,
+            // ellers blir Java/Kotlin-stack traces i Sentry uleselige.
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

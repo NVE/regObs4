@@ -14,6 +14,13 @@ function extractBadRequestMessage(error: HttpErrorResponse): string {
 }
 
 /**
+ * True hvis en HTTP-request ikke fikk noe svar fra serveren (HTTP-status 0). Requesten kan ha blitt sendt, men ble
+ * avbrutt, stoppet av nettleseren (f.eks. CORS) eller mistet forbindelsen, f.eks. fordi enheten er uten nett.
+ * Bruk denne der feilen håndteres, for å logge som info i stedet for error.
+ */
+export const isNoResponseError = (error: unknown): boolean => error instanceof HttpErrorResponse && error.status === 0;
+
+/**
  * Create a formatted message for an angular HttpErrorResponse
  *
  * @param error Angular HttpErrorResponse
@@ -23,12 +30,13 @@ function extractBadRequestMessage(error: HttpErrorResponse): string {
 export const getHttpErrorResponseMessageAndCode = (
   error: HttpErrorResponse
 ): { message: string; code: RegistrationDraftErrorCode } => {
+  if (isNoResponseError(error)) {
+    return { code: RegistrationDraftErrorCode.NoNetworkOrTimedOut, message: error.message };
+  }
+
   let code: RegistrationDraftErrorCode;
 
   switch (error.status) {
-    case 0:
-      code = RegistrationDraftErrorCode.NoNetworkOrTimedOut;
-      break;
     case HttpStatusCode.BadRequest:
       code = RegistrationDraftErrorCode.RegistrationError;
       return { code, message: extractBadRequestMessage(error) };

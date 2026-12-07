@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, combineLatest, map, switchMap, timeout } from 'rxjs';
+import { Observable, TimeoutError, catchError, combineLatest, map, switchMap, timeout } from 'rxjs';
 import {
   ObserverCompetenceLevelDto,
   RegistrationTypeDto,
@@ -10,6 +10,8 @@ import { UserSettingService } from '../user-setting/user-setting.service';
 import { HttpClient } from '@angular/common/http';
 import { GeoHazard, LangKey } from 'src/app/modules/common-core/models';
 import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
+import { LogLevel } from 'src/app/modules/shared/services/logging/log-level.model';
+import { isNoResponseError } from '../../helpers/http-error-response-helper';
 
 type CompetenceLevelKey = keyof NonNullable<SearchSideBarDto['ObserverCompetenceLevels']>;
 
@@ -70,7 +72,10 @@ export class SearchCriteriaModelService {
       .pipe(
         timeout(5000),
         catchError((err) => {
-          this.logger.error(err, DEBUG_TAG, 'Could not fetch search criteria model from api');
+          // Vi bruker lagrede filer i stedet, så uten nett (status 0) eller tidsavbrudd logges bare som info
+          const expected = isNoResponseError(err) || err instanceof TimeoutError;
+          const level = expected ? LogLevel.Info : LogLevel.Error;
+          this.logger.log('Could not fetch search criteria model from api', err, level, DEBUG_TAG);
           return this.getFallback$(params.langKey);
         })
       );

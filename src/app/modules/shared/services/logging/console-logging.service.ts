@@ -7,7 +7,6 @@ import { Injectable, Optional } from '@angular/core';
 import { LogLevel } from './log-level.model';
 import { LoggingService } from './logging.service';
 import { AppMode } from '../../../common-core/models';
-import { LoggedInUser } from '../../../login/models/logged-in-user.model';
 
 @Injectable({
   providedIn: 'root',
@@ -15,23 +14,26 @@ import { LoggedInUser } from '../../../login/models/logged-in-user.model';
 export class ConsoleLoggingService implements LoggingService {
   constructor() {}
 
-  enable(): void {}
-
-  disable(): void {}
-
   configureLogging(appMode: AppMode): void {}
 
-  setUser(user: LoggedInUser): void {}
+  setUser(observerId: number | undefined): void {}
 
   error(error: Error, tag?: string, message?: string, optionalParams?: { [key: string]: any }) {
     this.log(message, error, LogLevel.Error, tag, optionalParams);
+  }
+
+  unhandledError(error: unknown, tag?: string, message?: string) {
+    this.log(message, undefined, LogLevel.Error, tag);
+    // Skriv verdien ubetinget, også når den er falsy (0, '', null, undefined). AppErrorHandler kaster den ikke
+    // videre, så den vises ingen andre steder.
+    console.error(error);
   }
 
   debug(message: string, tag?: string, optionalParams?: { [key: string]: any }) {
     this.log(message, undefined, LogLevel.Debug, tag, optionalParams);
   }
 
-  log(message?: string, error?: Error, level?: LogLevel, tag?: string, optionalParams?: { [key: string]: any }) {
+  log(message?: string, error?: unknown, level?: LogLevel, tag?: string, optionalParams?: { [key: string]: any }) {
     const logLevel = level || LogLevel.Debug;
     const msg = `[${logLevel.toUpperCase()}]${tag ? '[' + tag + ']' : ''} ${message}`;
     const hasOptionalParams = Object.keys(optionalParams || {}).length > 0;

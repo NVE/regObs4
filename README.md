@@ -69,25 +69,21 @@ Prøv å legge til `--inline` i `npx cap sync --inline android`. [Mer info] http
 
 #### Ved første gangs oppstart eller ved oppdateringer av native kode:
 
-Hvis du bruker mac med M\*-prosessor (arm64), kjør dette manuelt inne i ios/App-mappa hvis det har vært endringer på
-plugins eller oppdatering av Capacitor:
+iOS-prosjektet bruker Swift Package Manager, ikke CocoaPods. Det trengs ingen `pod install`.
 
 ```
-arch -x86_64 pod install
+npm ci
+npx cap sync ios
 ```
 
-> På ett eller annet tidspunkt trenger vi sikkert ikke spesifisere arkitektur, prøv gjerne uten å spesifisere først
+`npx cap sync ios` oppdaterer pakkelista i `ios/App/CapApp-SPM` ut fra pluginene i `node_modules`. Xcode henter pakkene selv
+når prosjektet åpnes. Hvis Xcode ikke finner en pakke, prøv File > Packages > Reset Package Caches.
 
-Hvis du får feil under `pod install` eller `npx cap sync ios`, prøv å oppdatere cocoapods:
-
-```
-brew install cocoapods
-```
-
-Og eventuelt lag symlink av ny cocoapods hvis det ikke skjer automatisk, eller du ikke har gjort det før:
+Hvis du har brukt prosjektet med CocoaPods før, ligger det igjen filer som git ignorerer. Lukk Xcode og slett dem, og åpne
+prosjektet med `npx cap open ios` (ikke `App.xcworkspace` fra nylig brukte prosjekter):
 
 ```
-brew link --overwrite cocoapods
+rm -rf ios/App/App.xcworkspace ios/App/Pods ios/App/Podfile.lock
 ```
 
 #### Ved vanlig kjøring / debugging
@@ -95,10 +91,13 @@ brew link --overwrite cocoapods
 ```
 npm run build   # eventuelt npm run build:prod for å teste prod-bygg
 npx cap sync ios
-npx cap open ios  # For å åpne prosjektet i xcode
+npx cap open ios  # Åpner ios/App/App.xcodeproj i Xcode
 ```
 
 Kjør appen fra XCode.
+
+Debug-bygg kan inspiseres med Safari Web Inspector (Utvikle-menyen > enheten). Det styres av `CAPACITOR_DEBUG` i
+`ios/debug.xcconfig`, som bare brukes av Debug-konfigurasjonen. Release-bygg kan ikke inspiseres.
 
 > Ved vanlig bygg og kjøring via xcode slettes ikke brukerinstillinger, kartpakker og lignende fra telefonen. Husk det når du tester. Det kan være lurt å teste med gamle innstillinger osv først, og prøve en helt fersk installasjon etterpå (ved å slette appen før installasjon).
 

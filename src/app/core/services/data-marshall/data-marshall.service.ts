@@ -48,7 +48,7 @@ export class DataMarshallService implements OnReset {
       })
     );
     this.subscriptions.push(
-      this.regobsAuthService.loggedInUser$.subscribe((user) => this.loggingService.setUser(user))
+      this.regobsAuthService.myPageData$.subscribe((myPageData) => this.loggingService.setUser(myPageData?.ObserverId))
     );
     this.subscriptions.push(
       this.userSettingService.appMode$.subscribe((appMode) => this.loggingService.configureLogging(appMode))

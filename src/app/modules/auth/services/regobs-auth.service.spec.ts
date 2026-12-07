@@ -175,6 +175,35 @@ describe('RegobsAuthService', () => {
     expect(user.isLoggedIn).toBe(false);
   }));
 
+  it('myPageData$ fortsetter etter en feilet henting og logger feilen som info', fakeAsync(() => {
+    const logSpy = spyOn(TestBed.inject(LoggingService), 'log');
+    const values: unknown[] = [];
+    const subscription = service.myPageData$.subscribe((myPageData) => values.push(myPageData));
+    const isMyPageRequest = (req: { url: string }) => req.url.endsWith('/Account/Mypage');
+
+    // Første henting feiler uten svar fra serveren (f.eks. uten nett)
+    flush();
+    httpTesting.expectOne(isMyPageRequest).error(new ProgressEvent('error'), { status: 0 });
+    flush();
+
+    expect(values).toEqual([undefined]);
+    expect(logSpy).toHaveBeenCalledWith(
+      'Could not fetch my page data',
+      jasmine.any(HttpErrorResponse),
+      LogLevel.Info,
+      jasmine.any(String)
+    );
+
+    // Strømmen lever fortsatt, så en ny henting gir data
+    service.refreshMyPageData$.next();
+    flush();
+    httpTesting.expectOne(isMyPageRequest).flush({ ObserverId: 1234 });
+    flush();
+
+    expect(values).toEqual([undefined, jasmine.objectContaining({ ObserverId: 1234 })]);
+    subscription.unsubscribe();
+  }));
+
   it('failing to fetch b2c config should not reset token', async () => {
     // Trigg token refresh som igjen trigger henting av config
     const refreshTokenPromise = service.refreshToken();
