@@ -400,7 +400,10 @@ describe('SentryService', () => {
       const nextEvent = await captureTestEvent();
 
       expect(consoleErrorSpy).toHaveBeenCalled();
-      const breadcrumbs = (nextEvent.breadcrumbs ?? []).filter((b) => b.category !== 'sentry.event');
+      // HTTP-breadcrumbs tas ikke med: i CI henter Karma spec-filene med XHR mens testen kjører, og de blir
+      // xhr-breadcrumbs som ikke har noe med testen å gjøre.
+      const ignoredCategories = ['sentry.event', 'xhr', 'fetch'];
+      const breadcrumbs = (nextEvent.breadcrumbs ?? []).filter((b) => !ignoredCategories.includes(b.category ?? ''));
       expect(breadcrumbs).toEqual([
         jasmine.objectContaining({ category: 'UnhandledException', message: 'Unhandled exception occurred in app.' }),
       ]);
