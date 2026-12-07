@@ -61,6 +61,7 @@ import { LogLevel } from 'src/app/modules/shared/services/logging/log-level.mode
 import { UpdateObservationsService } from 'src/app/modules/side-menu/components/update-observations/update-observations.service';
 import { MapItemBarComponent } from '../../components/map-item-bar/map-item-bar.component';
 import { RouterPage } from '../../core/helpers/routed-page';
+import { isNoResponseError } from '../../core/helpers/http-error-response-helper';
 import { FullscreenService } from '../../core/services/fullscreen/fullscreen.service';
 import { UserSettingService } from '../../core/services/user-setting/user-setting.service';
 import { MapComponent } from '../../modules/map/components/map/map.component';
@@ -256,7 +257,10 @@ export class HomePage extends RouterPage implements OnInit, AfterViewChecked, On
 
           // Error handling
           catchError((err) => {
-            this.loggingService.log('Error in search', err, LogLevel.Warning, DEBUG_TAG);
+            // Brukeren får en feilmelding, og vi søker på nytt ved neste panorering eller zoom. En request som ikke
+            // nådde serveren (f.eks. uten nett) er da forventet og logges bare som info.
+            const level = isNoResponseError(err) ? LogLevel.Info : LogLevel.Warning;
+            this.loggingService.log('Error in search', err, level, DEBUG_TAG);
             this.lastFetched = null;
             this.rememberExtent(null); // To trigger new search on next pan or zoom
             this.showErrorToast.next(true);

@@ -45,6 +45,7 @@ import { NetworkStatusService } from '../network-status/network-status.service';
 import { SqliteService } from '../sqlite/sqlite.service';
 import { UserSettingService } from '../user-setting/user-setting.service';
 import { Platform } from '@ionic/angular';
+import { isNoResponseError } from '../../helpers/http-error-response-helper';
 
 type SyncRequest = Subject<void>;
 type CurrentSyncInfo = { appMode: AppMode; langKey: LangKey };
@@ -223,6 +224,10 @@ export class OfflineCapableSearchService extends SearchService {
       logLevel = LogLevel.Warning;
     } else if (error instanceof TimeoutError) {
       logLevel = LogLevel.Warning;
+    } else if (isNoResponseError(error)) {
+      // Feilen kommer fra en synk som feilet. Den er allerede logget i startSyncing, og alle søk får den samme
+      // feilen helt til neste viktige synk. Logges den som error, blir det en ny Sentry-event for hvert søk.
+      logLevel = LogLevel.Info;
     } else {
       logLevel = LogLevel.Error;
     }
@@ -377,7 +382,10 @@ export class OfflineCapableSearchService extends SearchService {
       await this.sync(syncInfo);
       this.syncFinishedSuccessfully.next();
     } catch (err) {
-      this.logger.error(err, DEBUG_TAG, 'Sync failed', { syncInfo });
+      // Synken går i bakgrunnen og prøves igjen ved neste intervall, så en request som ikke nådde serveren
+      // (f.eks. dårlig dekning) er forventet og logges bare som info.
+      const level = isNoResponseError(err) ? LogLevel.Info : LogLevel.Error;
+      this.logger.log('Sync failed', err, level, DEBUG_TAG, { syncInfo });
     }
   }
 

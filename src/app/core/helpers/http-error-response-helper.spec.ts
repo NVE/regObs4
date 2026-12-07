@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
-import { getHttpErrorResponseMessageAndCode } from './http-error-response-helper';
+import { getHttpErrorResponseMessageAndCode, isNoResponseError } from './http-error-response-helper';
 import { RegistrationDraftErrorCode } from '../services/draft/draft-model';
 
 describe('getHttpErrorResponseMessageAndCode', () => {
@@ -92,5 +92,17 @@ describe('getHttpErrorResponseMessageAndCode', () => {
     const result = getHttpErrorResponseMessageAndCode(error);
     expect(result.code).toBe(RegistrationDraftErrorCode.Unknown);
     expect(result.message).toEqual('Http failure response for dummy-url: 123 Unknown');
+  });
+});
+
+describe('isNoResponseError', () => {
+  it('er sann for HTTP-status 0', () => {
+    expect(isNoResponseError(new HttpErrorResponse({ status: 0 }))).toBeTrue();
+  });
+
+  it('er usann for andre HTTP-statuser og andre feil', () => {
+    expect(isNoResponseError(new HttpErrorResponse({ status: HttpStatusCode.InternalServerError }))).toBeFalse();
+    expect(isNoResponseError(new Error('feil'))).toBeFalse();
+    expect(isNoResponseError(undefined)).toBeFalse();
   });
 });
