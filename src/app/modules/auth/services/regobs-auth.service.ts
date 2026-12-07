@@ -96,10 +96,11 @@ export class RegobsAuthService {
           switchMap((loggedInUser) =>
             loggedInUser.isLoggedIn
               ? this.accountApi.AccountGetMyPageData().pipe(
-                  // En feilet henting (f.eks. offline) skal ikke avslutte strømmen, ellers kommer ingen
-                  // oppdateringer etter neste innlogging eller refreshMyPageData$
+                  // En feilet request (f.eks. offline) skal ikke avslutte strømmen, ellers kommer ingen
+                  // oppdateringer etter neste innlogging eller refreshMyPageData$. Vi håndterer feilen her,
+                  // så den logges som info (bare en breadcrumb i Sentry), ikke som error.
                   catchError((error) => {
-                    this.logger.error(error, DEBUG_TAG, 'Could not fetch my page data');
+                    this.logger.log('Could not fetch my page data', error, LogLevel.Info, DEBUG_TAG);
                     return of(undefined);
                   })
                 )

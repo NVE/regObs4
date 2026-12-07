@@ -17,6 +17,7 @@ describe('SentryService', () => {
   let addBreadcrumbSpy: jasmine.Spy;
   let captureMessageSpy: jasmine.Spy;
   let captureExceptionSpy: jasmine.Spy;
+  let consoleErrorSpy: jasmine.Spy;
 
   beforeEach(() => {
     fileLoggingService = jasmine.createSpyObj('FileLoggingService', ['log']);
@@ -34,6 +35,8 @@ describe('SentryService', () => {
     captureMessageSpy = spyOn<any>(service, 'sentryCaptureMessage');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     captureExceptionSpy = spyOn<any>(service, 'sentryCaptureException');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    consoleErrorSpy = spyOn<any>(service, 'consoleError');
   });
 
   it('should be created', () => {
@@ -112,50 +115,35 @@ describe('SentryService', () => {
       );
     });
 
-    it('logs status 0 (offline) as a warning breadcrumb, not as a Sentry event', () => {
-      const httpError = new HttpErrorResponse({
+    // Status 0 (f.eks. uten nett) får ingen særbehandling. Logges det som error, mangler forespørselen
+    // feilhåndtering, og det vil vi se i Sentry.
+    const offlineError = () =>
+      new HttpErrorResponse({
         status: 0,
         statusText: 'Unknown Error',
         url: 'https://api.regobs.no/v6/Search',
         error: new ProgressEvent('error'),
       });
 
-      service.log(undefined, httpError, LogLevel.Error, 'UnhandledException');
+    it('sends status 0 logged at error level to Sentry like any other HTTP error', () => {
+      service.log(undefined, offlineError(), LogLevel.Error, 'TEST_TAG');
 
-      expect(captureMessageSpy).not.toHaveBeenCalled();
-      expect(captureExceptionSpy).not.toHaveBeenCalled();
-      expect(addBreadcrumbSpy).toHaveBeenCalledWith(
+      expect(captureMessageSpy).toHaveBeenCalledWith(
+        'Http failure response for https://api.regobs.no/v6/Search: 0 Unknown Error',
         jasmine.objectContaining({
-          category: 'UnhandledException',
-          message: 'Http failure response for https://api.regobs.no/v6/Search: 0 Unknown Error',
-          level: 'warning',
-          data: jasmine.objectContaining({ status: 0, url: 'https://api.regobs.no/v6/Search' }),
+          level: 'error',
+          extra: jasmine.objectContaining({ status: 0, url: 'https://api.regobs.no/v6/Search' }),
         })
       );
     });
 
-    it("logs status 0 with the caller's message as one warning breadcrumb", () => {
-      const httpError = new HttpErrorResponse({
-        status: 0,
-        statusText: 'Unknown Error',
-        url: 'https://api.regobs.no/v6/Search',
-        error: new ProgressEvent('error'),
-      });
+    it('sends an unhandled status 0 to Sentry as an unhandled exception', () => {
+      service.unhandledError(offlineError(), 'UnhandledException', 'Unhandled exception occurred in app.');
 
-      service.unhandledError(httpError, 'UnhandledException', 'Unhandled exception occurred in app.');
-
-      expect(captureExceptionSpy).not.toHaveBeenCalled();
-      expect(addBreadcrumbSpy.calls.allArgs()).toEqual([
-        [
-          jasmine.objectContaining({
-            category: 'UnhandledException',
-            message:
-              'Unhandled exception occurred in app.: Http failure response for https://api.regobs.no/v6/Search: 0 Unknown Error',
-            level: 'warning',
-            data: jasmine.objectContaining({ status: 0, url: 'https://api.regobs.no/v6/Search' }),
-          }),
-        ],
-      ]);
+      expect(captureExceptionSpy).toHaveBeenCalledWith(
+        'Http failure response for https://api.regobs.no/v6/Search: 0 Unknown Error',
+        jasmine.objectContaining({ mechanism: jasmine.objectContaining({ handled: false }) })
+      );
     });
 
     it('still captures 5xx responses at error level', () => {
@@ -215,8 +203,7 @@ describe('SentryService', () => {
       });
     });
 
-    it('writes an unhandled error to the console, also before Sentry is started', () => {
-      const consoleErrorSpy = spyOn(console, 'error');
+    it('writes an unhandled error to the console', () => {
       const error = new Error('uhåndtert');
 
       service.unhandledError(error, 'TEST_TAG', 'Unhandled');
@@ -296,6 +283,7 @@ describe('SentryService', () => {
       addBreadcrumbSpy.and.callThrough();
       captureMessageSpy.and.callThrough();
       captureExceptionSpy.and.callThrough();
+      consoleErrorSpy.and.callThrough();
     });
 
     afterEach(async () => {
@@ -401,6 +389,21 @@ describe('SentryService', () => {
       expect(event.exception.values[0].mechanism).toEqual(
         jasmine.objectContaining({ handled: false, type: 'auto.function.angular.error_handler' })
       );
+    });
+
+    it('adds one breadcrumb for an unhandled error, without a console breadcrumb from writing it to the console', async () => {
+      service.configureLogging(AppMode.Prod);
+      Sentry.getIsolationScope().clearBreadcrumbs();
+      Sentry.getCurrentScope().clearBreadcrumbs();
+
+      service.unhandledError(new Error('uhåndtert'), 'UnhandledException', 'Unhandled exception occurred in app.');
+      const nextEvent = await captureTestEvent();
+
+      expect(consoleErrorSpy).toHaveBeenCalled();
+      const breadcrumbs = (nextEvent.breadcrumbs ?? []).filter((b) => b.category !== 'sentry.event');
+      expect(breadcrumbs).toEqual([
+        jasmine.objectContaining({ category: 'UnhandledException', message: 'Unhandled exception occurred in app.' }),
+      ]);
     });
   });
 });

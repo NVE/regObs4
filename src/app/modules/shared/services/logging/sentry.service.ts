@@ -11,8 +11,8 @@ import { LogLevel } from './log-level.model';
 import { FileLoggingService } from './file-logging.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { getHttpErrorResponseMessageAndCode } from 'src/app/core/helpers/http-error-response-helper';
-import { RegistrationDraftErrorCode } from 'src/app/core/services/draft/draft-model';
 import type { CaptureContext } from '@sentry/angular';
+import { consoleSandbox } from '@sentry/core';
 
 type CaptureExceptionHint = Parameters<typeof Sentry.captureException>[1];
 
@@ -30,9 +30,10 @@ const sentryEnvironments: Record<AppMode, string> = {
  *
  * Logging går til tre steder:
  *
- * - **Sentry i JavaScript (`@sentry/angular`)**: Feil på error-nivå blir hendelser i Sentry. Meldinger på
- *   info-, warning- og error-nivå blir breadcrumbs som følger med neste hendelse. HTTP-feil gjøres om til
- *   lesbare hendelser, og status 0 (uten nett) blir bare en warning-breadcrumb.
+ * - **Sentry i JavaScript (`@sentry/angular`)**: Feil på error-nivå blir events i Sentry. Logging på
+ *   info-, warning- og error-nivå blir breadcrumbs som følger med neste event. HTTP-feil gjøres om til
+ *   events. Det gjelder også status 0 (f.eks. uten nett): en request som kan feile slik, bør
+ *   håndteres der den gjøres, og ikke logges som error.
  *
  * - **Native Sentry på iOS og Android (`@sentry/capacitor`)**: `SentryCapacitor.init(options, Sentry.init)`
  *   starter både JavaScript-SDK-et og det native SDK-et med samme DSN, release og miljø. Det native SDK-et
@@ -78,6 +79,11 @@ export class SentryService implements LoggingService {
     SentryCapacitor.init(options, Sentry.init);
   }
 
+  protected consoleError(value: unknown): void {
+    // eslint-disable-next-line no-console
+    consoleSandbox(() => console.error(value));
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   error(error: Error, tag?: string, message?: string, optionalParams?: { [key: string]: any }) {
     this.log(message, error, LogLevel.Error, tag, optionalParams);
@@ -88,8 +94,9 @@ export class SentryService implements LoggingService {
     // AppErrorHandler kaster ikke feilen videre, så vi skriver den til konsollen selv, slik Angular og Sentry sin
     // egen ErrorHandler gjør. Ellers vises den ingen steder i produksjon, og feil før Sentry er startet forsvinner.
     // ConsoleLoggingService skriver den selv i utvikling.
-    // eslint-disable-next-line no-console
-    console.error(error);
+    // consoleSandbox skriver med den opprinnelige console.error, slik Sentrys egen ErrorHandler gjør. Ellers blir
+    // utskriften en console-breadcrumb i tillegg til breadcrumben logAndCapture allerede har lagt til.
+    this.consoleError(error);
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   debug(message: string, tag?: string, optionalParams?: { [key: string]: any }) {
@@ -145,19 +152,6 @@ export class SentryService implements LoggingService {
       error instanceof HttpErrorResponse && (level == LogLevel.Warning || level == LogLevel.Error)
         ? getHttpErrorResponseMessageAndCode(error)
         : undefined;
-
-    // Status 0 betyr som regel at brukeren er uten nett, noe som er normalt ute i felt.
-    // Vi lagrer det som én warning-breadcrumb i stedet for å lage en egen hendelse i Sentry,
-    // og uten en breadcrumb på error-nivå i tillegg.
-    if (error instanceof HttpErrorResponse && http?.code === RegistrationDraftErrorCode.NoNetworkOrTimedOut) {
-      this.sentryAddBreadcrumb({
-        category: tag,
-        message: message ? `${message}: ${http.message}` : http.message,
-        level: 'warning',
-        data: { ...optionalParams, status: error.status, statusText: error.statusText, url: error.url },
-      });
-      return;
-    }
 
     if (message && (level === LogLevel.Warning || level === LogLevel.Info || level === LogLevel.Error)) {
       const breadcrumb: Sentry.Breadcrumb = {
