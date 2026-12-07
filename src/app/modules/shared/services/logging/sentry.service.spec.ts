@@ -7,7 +7,6 @@ import * as Sentry from '@sentry/angular';
 import type { Event as SentryEvent } from '@sentry/angular';
 import { AppMode } from 'src/app/modules/common-core/models';
 import version from '../../../../../environments/version.json';
-import { LoggedInUser } from '../../../login/models/logged-in-user.model';
 import * as SentryCapacitor from '@sentry/capacitor';
 import { Capacitor } from '@capacitor/core';
 import { initSentryWithFakeTransport } from 'src/app/core/helpers/sentry-test-transport';
@@ -358,27 +357,27 @@ describe('SentryService', () => {
       expect(integrationNames).not.toContain('BrowserApiErrors');
     });
 
-    it("adds the user's email to events after setUser", async () => {
+    it('adds the observer ID, and nothing else, to events after setUser', async () => {
       service.configureLogging(AppMode.Prod);
 
-      service.setUser({ email: 'test@example.com' } as LoggedInUser);
+      service.setUser(1234);
       service.log('Error', new Error('error with user'), LogLevel.Error);
       await Sentry.flush();
 
       expect(sentEvents.length).toBe(1);
-      expect(sentEvents[0].user).toEqual(jasmine.objectContaining({ email: 'test@example.com' }));
+      expect(sentEvents[0].user).toEqual({ id: '1234' });
     });
 
     it('removes the user from events after logout', async () => {
       service.configureLogging(AppMode.Prod);
 
-      service.setUser({ isLoggedIn: true, email: 'test@example.com' });
-      service.setUser({ isLoggedIn: false });
+      service.setUser(1234);
+      service.setUser(undefined);
       service.log('Error', new Error('error after logout'), LogLevel.Error);
       await Sentry.flush();
 
       expect(sentEvents.length).toBe(1);
-      expect(sentEvents[0].user?.email).toBeUndefined();
+      expect(sentEvents[0].user?.id).toBeUndefined();
     });
 
     it('sends an unhandled HttpErrorResponse without an Error inside as an unhandled exception with its message', async () => {

@@ -6,7 +6,6 @@ import { Capacitor } from '@capacitor/core';
 import version from '../../../../../environments/version.json';
 import { settings } from '../../../../../settings';
 import { environment } from '../../../../../environments/environment';
-import { LoggedInUser } from '../../../login/models/logged-in-user.model';
 import { LoggingService } from './logging.service';
 import { LogLevel } from './log-level.model';
 import { FileLoggingService } from './file-logging.service';
@@ -121,9 +120,10 @@ export class SentryService implements LoggingService {
     this.sentryInitialized = true;
   }
 
-  setUser(user: LoggedInUser) {
-    // Fjern brukeren ved utlogging, ellers følger forrige brukers e-post med på hendelser og native krasj
-    Sentry.setUser(user?.email ? { email: user.email } : null);
+  setUser(observerId: number | undefined) {
+    // Vi sender bare observatør-ID-en, ikke e-post eller annen persondata. Fjern brukeren ved utlogging,
+    // ellers følger forrige observatør med på hendelser og native krasj.
+    Sentry.setUser(observerId != null ? { id: String(observerId) } : null);
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   log(message?: string, error?: unknown, level?: LogLevel, tag?: string, optionalParams?: { [key: string]: any }) {

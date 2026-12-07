@@ -7,7 +7,6 @@ import { Injectable, Optional } from '@angular/core';
 import { LogLevel } from './log-level.model';
 import { LoggingService } from './logging.service';
 import { AppMode } from '../../../common-core/models';
-import { LoggedInUser } from '../../../login/models/logged-in-user.model';
 
 @Injectable({
   providedIn: 'root',
@@ -17,7 +16,7 @@ export class ConsoleLoggingService implements LoggingService {
 
   configureLogging(appMode: AppMode): void {}
 
-  setUser(user: LoggedInUser): void {}
+  setUser(observerId: number | undefined): void {}
 
   error(error: Error, tag?: string, message?: string, optionalParams?: { [key: string]: any }) {
     this.log(message, error, LogLevel.Error, tag, optionalParams);

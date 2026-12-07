@@ -4,7 +4,7 @@ import { AlertController, NavController } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 import { AuthActions, AuthService } from 'ionic-appauth';
 import { BehaviorSubject, firstValueFrom, lastValueFrom, merge, Observable, of, Subject } from 'rxjs';
-import { filter, map, shareReplay, skip, switchMap, take, tap, withLatestFrom } from 'rxjs/operators';
+import { catchError, filter, map, shareReplay, skip, switchMap, take, tap, withLatestFrom } from 'rxjs/operators';
 import { LangKey } from 'src/app/modules/common-core/models';
 import { UserSettingService } from '../../../core/services/user-setting/user-setting.service';
 import { LoggedInUser } from '../../login/models/logged-in-user.model';
@@ -94,7 +94,16 @@ export class RegobsAuthService {
         return this.loggedInUser$.pipe(
           take(1),
           switchMap((loggedInUser) =>
-            loggedInUser.isLoggedIn ? this.accountApi.AccountGetMyPageData() : of(undefined)
+            loggedInUser.isLoggedIn
+              ? this.accountApi.AccountGetMyPageData().pipe(
+                  // En feilet henting (f.eks. offline) skal ikke avslutte strømmen, ellers kommer ingen
+                  // oppdateringer etter neste innlogging eller refreshMyPageData$
+                  catchError((error) => {
+                    this.logger.error(error, DEBUG_TAG, 'Could not fetch my page data');
+                    return of(undefined);
+                  })
+                )
+              : of(undefined)
           )
         );
       }),
