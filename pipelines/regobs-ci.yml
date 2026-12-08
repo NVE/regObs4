@@ -9,6 +9,9 @@ variables:
   - group: sentryProperties
   - name: npm_config_cache
     value: $(Pipeline.Workspace)/.npm
+  # Vitest kjører Chromium headless når CI er satt
+  - name: CI
+    value: 'true'
 
 steps:
   - task: NodeTool@0
@@ -55,6 +58,9 @@ steps:
       command: custom
       verbose: false
       customCommand: 'run create-version-file'
+
+  - script: npx playwright install --with-deps chromium
+    displayName: 'Installer Chromium for Vitest (Playwright)'
 
   - task: Npm@1
     displayName: 'npm run tests'
