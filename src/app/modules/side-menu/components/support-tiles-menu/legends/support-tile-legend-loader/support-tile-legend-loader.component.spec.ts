@@ -1,27 +1,32 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-import { SupportTileLegendLoaderComponent } from './support-tile-legend-loader.component';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
-import { provideTestLogger } from 'src/testing/test-logging';
+import { SupportTileLegendLoaderComponent } from './support-tile-legend-loader.component';
 
 describe('SupportTileLegendLoaderComponent', () => {
-  let component: SupportTileLegendLoaderComponent;
   let fixture: ComponentFixture<SupportTileLegendLoaderComponent>;
 
-  beforeEach(waitForAsync(() => {
+  beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [SupportTileLegendLoaderComponent],
-      providers: [provideTranslateService(), provideTestLogger()],
-    }).compileComponents();
-  }));
-
-  beforeEach(() => {
+      providers: [provideTranslateService()],
+    });
     fixture = TestBed.createComponent(SupportTileLegendLoaderComponent);
-    fixture.componentRef.setInput('name', 'steepness');
-    component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  // ViewContainerRef.createComponent setter legenden inn rett etter vertselementet, ikke inni det
+  const loadedLegend = (): Element | null => fixture.nativeElement.nextElementSibling;
+
+  it('loads the legend component for the given support tile', async () => {
+    fixture.componentRef.setInput('name', 'clayzones');
+    await fixture.whenStable();
+
+    expect(loadedLegend()?.tagName).toBe('APP-CLAYZONES-LEGEND');
+  });
+
+  it('loads nothing for an unknown support tile', async () => {
+    fixture.componentRef.setInput('name', 'unknown');
+    await fixture.whenStable();
+
+    expect(loadedLegend()).toBeNull();
   });
 });
