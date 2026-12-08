@@ -1,6 +1,3 @@
-// warning.service.ts bruker require(), som trenger Node-typene for å kompilere.
-// Fjern linjen under når src/tsconfig.spec.json har "node" i types.
-/// <reference types="node" />
 import { TestBed } from '@angular/core/testing';
 import { Platform } from '@ionic/angular';
 import { NEVER, Subject } from 'rxjs';
