@@ -1,213 +1,152 @@
-import type { MockedObject } from 'vitest';
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { GeoJSONService } from './geojson.service';
-import { DatabaseService } from '../database/database.service';
-import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
+import { TestBed } from '@angular/core/testing';
 import { FeatureCollection } from 'geojson';
+import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
+import { provideFakeDatabase } from 'src/testing/fake-database';
+import { provideTestLogger } from 'src/testing/test-logging';
+import { DatabaseService } from '../database/database.service';
 import { GeoJSONItem } from './geojson-item.model';
+import { GeoJSONService } from './geojson.service';
+
+const geojson: FeatureCollection = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [10.0, 60.0] },
+      properties: { name: 'Test Point' },
+    },
+  ],
+};
+
+const item: GeoJSONItem = {
+  id: 'test-id-1',
+  name: 'Test GeoJSON',
+  date: Date.UTC(2026, 0, 1),
+};
 
 describe('GeoJSONService', () => {
   let service: GeoJSONService;
-  let databaseService: MockedObject<DatabaseService>;
-  let loggingService: MockedObject<LoggingService>;
-
-  const mockGeoJSON: FeatureCollection = {
-    type: 'FeatureCollection',
-    features: [
-      {
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: [10.0, 60.0],
-        },
-        properties: {
-          name: 'Test Point',
-        },
-      },
-    ],
-  };
-
-  const mockMetadataItem: GeoJSONItem = {
-    id: 'test-id-1',
-    name: 'Test GeoJSON',
-    date: new Date().getTime(),
-  };
+  let database: DatabaseService;
 
   beforeEach(() => {
-    const databaseServiceSpy = {
-      get: vi.fn().mockName('DatabaseService.get'),
-      set: vi.fn().mockName('DatabaseService.set'),
-      remove: vi.fn().mockName('DatabaseService.remove'),
-    };
-    const loggingServiceSpy = {
-      debug: vi.fn().mockName('LoggingService.debug'),
-      error: vi.fn().mockName('LoggingService.error'),
-    };
-
-    TestBed.configureTestingModule({
-      providers: [
-        GeoJSONService,
-        { provide: DatabaseService, useValue: databaseServiceSpy },
-        { provide: LoggingService, useValue: loggingServiceSpy },
-      ],
-    });
-
-    databaseService = TestBed.inject(DatabaseService) as MockedObject<DatabaseService>;
-    loggingService = TestBed.inject(LoggingService) as MockedObject<LoggingService>;
-
-    // Default spy returns
-    databaseService.get.mockResolvedValue([]);
-    databaseService.set.mockResolvedValue();
-    databaseService.remove.mockResolvedValue();
-  });
-
-  it('should be created', () => {
+    TestBed.configureTestingModule({ providers: [provideFakeDatabase(), provideTestLogger()] });
+    database = TestBed.inject(DatabaseService);
     service = TestBed.inject(GeoJSONService);
-    expect(service).toBeTruthy();
   });
+
+  async function init() {
+    vi.useFakeTimers();
+    // Effekten som lagrer metadata kjører først uten å lagre, fordi tjenesten ikke er initialisert ennå
+    TestBed.tick();
+    await service.init();
+    // init() markerer tjenesten som initialisert i en setTimeout
+    await vi.advanceTimersByTimeAsync(0);
+  }
 
   describe('init', () => {
-    it('should load metadata from database on initialization', fakeAsync(async () => {
-      const existingMetadata: GeoJSONItem[] = [mockMetadataItem];
-      databaseService.get.mockResolvedValue(existingMetadata);
+    it('loads metadata from the database', async () => {
+      await database.set('geojson-metadata', [item]);
 
-      service = TestBed.inject(GeoJSONService);
-      await service.init();
-      tick();
+      await init();
 
-      expect(databaseService.get).toHaveBeenCalledWith('geojson-metadata');
-      expect(service.metadata()).toEqual(existingMetadata);
-    }));
+      expect(service.metadata()).toEqual([item]);
+    });
 
-    it('should initialize with empty metadata if none exists', fakeAsync(async () => {
-      databaseService.get.mockResolvedValue(null);
-
-      service = TestBed.inject(GeoJSONService);
-      await service.init();
-      tick();
+    it('starts with empty metadata if none is stored', async () => {
+      await init();
 
       expect(service.metadata()).toEqual([]);
-    }));
+    });
   });
 
   describe('save', () => {
-    beforeEach(fakeAsync(async () => {
-      service = TestBed.inject(GeoJSONService);
-      await service.init();
-      tick(); // Complete initialization
-      tick(); // Allow effect to run
-      databaseService.set.mockClear();
-    }));
+    beforeEach(async () => {
+      await init();
+    });
 
-    it('should save geojson and update metadata', fakeAsync(() => {
-      service.save(mockMetadataItem, mockGeoJSON);
-      tick();
+    it('stores the geojson and adds the item to metadata', async () => {
+      await service.save(item, geojson);
 
-      expect(databaseService.set).toHaveBeenCalledWith(`geojson:${mockMetadataItem.id}`, mockGeoJSON);
-      expect(service.metadata()).toContain(mockMetadataItem);
-    }));
+      await expect(database.get(`geojson:${item.id}`)).resolves.toEqual(geojson);
+      expect(service.metadata()).toEqual([item]);
+    });
 
-    it('should save metadata after adding item', fakeAsync(() => {
-      service.save(mockMetadataItem, mockGeoJSON);
-      tick();
-      tick(); // Allow effect to trigger
+    it('stores the updated metadata', async () => {
+      await service.save(item, geojson);
+      TestBed.tick();
 
-      expect(databaseService.set).toHaveBeenCalledWith('geojson-metadata', [mockMetadataItem]);
-    }));
+      await expect(database.get('geojson-metadata')).resolves.toEqual([item]);
+    });
 
-    it('should emit changed metadata item', fakeAsync(() => {
-      let emittedMetadata: GeoJSONItem | undefined;
-      service.changedMetadataItem$.subscribe((metadata) => (emittedMetadata = metadata));
+    it('emits the changed metadata item', async () => {
+      const emitted: GeoJSONItem[] = [];
+      service.changedMetadataItem$.subscribe((metadata) => emitted.push(metadata));
 
-      service.save(mockMetadataItem, mockGeoJSON);
-      tick();
+      await service.save(item, geojson);
 
-      expect(emittedMetadata).toEqual(mockMetadataItem);
-    }));
+      expect(emitted).toEqual([item]);
+    });
 
-    it('should throw error if save fails', fakeAsync(() => {
+    it('logs and rethrows when the database write fails', async () => {
       const error = new Error('Save failed');
-      databaseService.set.mockRejectedValue(error);
+      vi.spyOn(database, 'set').mockRejectedValue(error);
+      const errorSpy = vi.spyOn(TestBed.inject(LoggingService), 'error');
 
-      expect(service.save(mockMetadataItem, mockGeoJSON)).rejects.toEqual(error);
-      tick();
-
-      expect(loggingService.error).toHaveBeenCalled();
-    }));
+      await expect(service.save(item, geojson)).rejects.toBe(error);
+      expect(errorSpy).toHaveBeenCalledWith(error, 'GeoJSON', 'Could not save', expect.anything());
+    });
   });
 
   describe('get', () => {
-    beforeEach(fakeAsync(async () => {
-      service = TestBed.inject(GeoJSONService);
-      await service.init();
-      tick();
-    }));
+    it('returns the stored geojson by id', async () => {
+      await database.set(`geojson:${item.id}`, geojson);
 
-    it('should retrieve geojson by id', fakeAsync(() => {
-      databaseService.get.mockResolvedValue(mockGeoJSON);
-
-      service.get(mockMetadataItem.id).then((result) => {
-        expect(result).toEqual(mockGeoJSON);
-      });
-      tick();
-
-      expect(databaseService.get).toHaveBeenCalledWith(`geojson:${mockMetadataItem.id}`);
-    }));
+      await expect(service.get(item.id)).resolves.toEqual(geojson);
+    });
   });
 
   describe('remove', () => {
-    beforeEach(fakeAsync(async () => {
-      service = TestBed.inject(GeoJSONService);
-      await service.init();
-      tick();
-      // Add an item first
-      service.save(mockMetadataItem, mockGeoJSON);
-      tick();
-      databaseService.set.mockClear();
-    }));
+    beforeEach(async () => {
+      await init();
+      await service.save(item, geojson);
+    });
 
-    it('should remove geojson and update metadata', fakeAsync(() => {
-      service.remove(mockMetadataItem.id);
-      tick();
+    it('removes the geojson and the item from metadata', async () => {
+      await service.remove(item.id);
 
-      expect(databaseService.remove).toHaveBeenCalledWith(`geojson:${mockMetadataItem.id}`);
-      expect(service.metadata()).not.toContain(mockMetadataItem);
-    }));
+      await expect(database.get(`geojson:${item.id}`)).resolves.toBeNull();
+      expect(service.metadata()).toEqual([]);
+    });
 
-    it('should emit removed id', fakeAsync(() => {
-      let emittedId: string | undefined;
-      service.removedMetadataItemId$.subscribe((id) => (emittedId = id));
+    it('emits the removed id', async () => {
+      const emitted: string[] = [];
+      service.removedMetadataItemId$.subscribe((id) => emitted.push(id));
 
-      service.remove(mockMetadataItem.id);
-      tick();
+      await service.remove(item.id);
 
-      expect(emittedId).toBe(mockMetadataItem.id);
-    }));
+      expect(emitted).toEqual([item.id]);
+    });
 
-    it('should save updated metadata after removal', fakeAsync(() => {
-      service.remove(mockMetadataItem.id);
-      tick();
-      tick(); // Allow effect to trigger
+    it('stores the updated metadata', async () => {
+      await service.remove(item.id);
+      TestBed.tick();
 
-      expect(databaseService.set).toHaveBeenCalledWith('geojson-metadata', []);
-    }));
+      await expect(database.get('geojson-metadata')).resolves.toEqual([]);
+    });
   });
 
-  describe('changedMetadataItem$', () => {
-    beforeEach(fakeAsync(async () => {
-      service = TestBed.inject(GeoJSONService);
-      await service.init();
-      tick();
-    }));
+  describe('updateMetadata', () => {
+    it('replaces an item with the same id and emits it', async () => {
+      await init();
+      await service.save(item, geojson);
+      const emitted: GeoJSONItem[] = [];
+      service.changedMetadataItem$.subscribe((metadata) => emitted.push(metadata));
+      const renamed = { ...item, name: 'Nytt navn' };
 
-    it('should emit metadata changes', fakeAsync(() => {
-      const emittedValues: GeoJSONItem[] = [];
-      service.changedMetadataItem$.subscribe((metadata) => emittedValues.push(metadata));
+      service.updateMetadata(renamed);
 
-      service.updateMetadata(mockMetadataItem);
-      tick();
-
-      expect(emittedValues[emittedValues.length - 1]).toEqual(mockMetadataItem);
-    }));
+      expect(service.metadata()).toEqual([renamed]);
+      expect(emitted).toEqual([renamed]);
+    });
   });
 });
