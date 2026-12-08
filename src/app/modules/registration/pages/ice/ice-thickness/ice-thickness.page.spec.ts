@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { IceThicknessPage } from './ice-thickness.page';
 import { GeoHazard } from 'src/app/modules/common-core/models';
-import { provideTestLogger } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
 import { DraftRepositoryService } from 'src/app/core/services/draft/draft-repository.service';
 import { NewAttachmentService } from 'src/app/modules/common-registration/registration.services';
 import { provideTranslateService } from '@ngx-translate/core';

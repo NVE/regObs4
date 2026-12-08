@@ -3,7 +3,7 @@ import { SteepnessLegendComponent } from './steepness-legend.component';
 import { SteepnessCommonLegendComponent } from '../steepness-common-legend/steepness-common-legend.component';
 import { provideTranslateService } from '@ngx-translate/core';
 import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
-import { TestLoggingService } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { TestLoggingService } from 'src/testing/test-logging';
 
 describe('SteepnessLegendComponent', () => {
   let component: SteepnessLegendComponent;

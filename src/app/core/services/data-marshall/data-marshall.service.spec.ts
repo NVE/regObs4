@@ -5,7 +5,7 @@ import { NEVER, Subject } from 'rxjs';
 import { MyPageData } from 'src/app/modules/common-regobs-api/models';
 import { RegobsAuthService } from '../../../modules/auth/services/regobs-auth.service';
 import { LoggingService } from '../../../modules/shared/services/logging/logging.service';
-import { TestLoggingService } from '../../../modules/shared/services/logging/test-logging.service';
+import { TestLoggingService } from 'src/testing/test-logging';
 import { TripLoggerService } from '../trip-logger/trip-logger.service';
 import { UserSettingService } from '../user-setting/user-setting.service';
 import { WarningService } from '../warning/warning.service';

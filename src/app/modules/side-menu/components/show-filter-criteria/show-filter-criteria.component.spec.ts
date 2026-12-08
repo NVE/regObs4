@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { ShowFilterCriteriaComponent } from './show-filter-criteria.component';
 import { provideTranslateService } from '@ngx-translate/core';
 import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
-import { TestLoggingService } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { TestLoggingService } from 'src/testing/test-logging';
 import { ActivatedRoute } from '@angular/router';
 
 describe('ShowFilterCriteriaComponent', () => {

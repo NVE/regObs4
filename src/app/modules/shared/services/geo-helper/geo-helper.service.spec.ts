@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { GeoHelperService } from './geo-helper.service';
 import { TranslateService } from '@ngx-translate/core';
-import { provideMock } from '../../../../core/helpers/spied';
+import { provideMock } from 'src/testing/provide-mock';
 import { GeoHazard } from 'src/app/modules/common-core/models';
 
 describe('GeoHelperService', () => {
@@ -10,7 +10,7 @@ describe('GeoHelperService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [TranslateService, provideMock(TranslateService)],
+      providers: [provideMock(TranslateService)],
     });
     geoHelperService = TestBed.inject(GeoHelperService);
   });

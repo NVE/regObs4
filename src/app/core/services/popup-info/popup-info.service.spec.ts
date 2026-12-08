@@ -4,7 +4,7 @@ import { PopupInfoService } from './popup-info.service';
 import moment from 'moment';
 import { provideTranslateService } from '@ngx-translate/core';
 import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
-import { TestLoggingService } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { TestLoggingService } from 'src/testing/test-logging';
 
 describe('PopupInfoService', () => {
   let service: PopupInfoService;

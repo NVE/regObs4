@@ -7,7 +7,7 @@ import { RegistrationDraft } from '../draft/draft-model';
 import { UploadAttachmentsService } from './upload-attachments.service';
 import { UploadSingleAttachmentService } from './upload-single-attachment.service';
 import { TestBed } from '@angular/core/testing';
-import { provideTestLogger } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
 import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
 
 describe('UploadAttachmentsService', () => {

@@ -4,7 +4,7 @@ import { delay, firstValueFrom, Observable, of } from 'rxjs';
 import { UserSetting } from '../../models/user-settings.model';
 import { GeoHazard } from 'src/app/modules/common-core/models';
 import { provideTranslateService } from '@ngx-translate/core';
-import { provideTestLogger } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
 import { Injectable } from '@angular/core';
 
 describe('UserSettingService', () => {

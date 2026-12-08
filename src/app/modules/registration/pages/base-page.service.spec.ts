@@ -10,7 +10,7 @@ import { RegistrationDraft } from 'src/app/core/services/draft/draft-model';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { provideTranslateService } from '@ngx-translate/core';
-import { provideTestLogger } from '../../shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
 
 describe('BasePageService', () => {
   let service: BasePageService;

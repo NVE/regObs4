@@ -7,7 +7,7 @@ import { provideIonicAngular } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
 import { DraftRepositoryService } from 'src/app/core/services/draft/draft-repository.service';
 import { NewAttachmentService } from 'src/app/modules/common-registration/registration.services';
-import { provideTestLogger } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
 import { SyncStatus } from 'src/app/modules/common-registration/registration.models';
 
 describe('AvalancheObsPage', () => {

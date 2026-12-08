@@ -9,7 +9,7 @@ import { NetworkStatusService } from '../network-status/network-status.service';
 import { RegistrationDraft, RegistrationDraftErrorCode } from './draft-model';
 import { DraftRepositoryService } from './draft-repository.service';
 import { DraftToRegistrationService } from './draft-to-registration.service';
-import { provideTestLogger } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
 
 describe('DraftToRegistrationService', () => {
   let service: DraftToRegistrationService;

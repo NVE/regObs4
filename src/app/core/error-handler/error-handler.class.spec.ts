@@ -7,7 +7,7 @@ import { LoggingService } from '../../modules/shared/services/logging/logging.se
 import { SentryService } from '../../modules/shared/services/logging/sentry.service';
 import { FileLoggingService } from '../../modules/shared/services/logging/file-logging.service';
 import { ConsoleLoggingService } from '../../modules/shared/services/logging/console-logging.service';
-import { initSentryWithFakeTransport } from '../helpers/sentry-test-transport';
+import { initSentryWithFakeTransport } from 'src/testing/sentry-test-transport';
 
 @Component({
   selector: 'app-throwing',

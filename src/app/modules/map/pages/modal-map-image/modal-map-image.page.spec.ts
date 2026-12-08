@@ -10,7 +10,7 @@ import { provideIonicAngular } from '@ionic/angular';
 import { ImageLocation } from '../../../../core/models/image-location.model';
 import L from 'leaflet';
 import { GeoHazard } from 'src/app/modules/common-core/models';
-import { provideTestLogger } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
 
 describe('ModalMapImagePage', () => {
   let component: ModalMapImagePage;

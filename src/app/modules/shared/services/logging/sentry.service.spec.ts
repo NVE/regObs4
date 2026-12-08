@@ -9,7 +9,7 @@ import { AppMode } from 'src/app/modules/common-core/models';
 import version from '../../../../../environments/version.json';
 import * as SentryCapacitor from '@sentry/capacitor';
 import { Capacitor } from '@capacitor/core';
-import { initSentryWithFakeTransport } from 'src/app/core/helpers/sentry-test-transport';
+import { initSentryWithFakeTransport } from 'src/testing/sentry-test-transport';
 
 describe('SentryService', () => {
   let service: SentryService;

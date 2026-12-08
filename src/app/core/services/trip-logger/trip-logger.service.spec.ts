@@ -7,7 +7,7 @@ import { of } from 'rxjs';
 import { AppMode } from 'src/app/modules/common-core/models';
 import { TripService } from 'src/app/modules/common-regobs-api/services';
 import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
-import { TestLoggingService } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { TestLoggingService } from 'src/testing/test-logging';
 import { NanoSql } from '../../../../nanosql';
 import { UserSettingService } from '../user-setting/user-setting.service';
 import { isTripFromToday, isTripNotFoundError, TripLoggerService } from './trip-logger.service';

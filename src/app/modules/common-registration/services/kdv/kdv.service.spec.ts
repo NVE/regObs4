@@ -7,7 +7,7 @@ import { KdvElementsService } from 'src/app/modules/common-regobs-api/services';
 import { DatabaseService } from 'src/app/core/services/database/database.service';
 import { UserSettingService } from 'src/app/core/services/user-setting/user-setting.service';
 import { AppMode, LangKey } from 'src/app/modules/common-core/models';
-import { provideTestLogger } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
 import { OfflineSyncMeta } from '../../models/offline-sync-meta.interface';
 import { KdvElementsResponseDto } from 'src/app/modules/common-regobs-api/models';
 import version from 'src/environments/version.json';

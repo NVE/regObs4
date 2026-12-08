@@ -2,8 +2,8 @@
 /* eslint-disable @typescript-eslint/no-empty-function */
 import { Injectable, makeEnvironmentProviders } from '@angular/core';
 import { AppMode } from 'src/app/modules/common-core/models';
-import { LogLevel } from './log-level.model';
-import { LoggingService } from './logging.service';
+import { LogLevel } from 'src/app/modules/shared/services/logging/log-level.model';
+import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
 
 @Injectable({
   providedIn: 'root',

@@ -11,7 +11,7 @@ import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/com
 import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
 import { provideTranslateService } from '@ngx-translate/core';
 import { AppMode } from 'src/app/modules/common-core/models';
-import { TestLoggingService } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { TestLoggingService } from 'src/testing/test-logging';
 import { provideRouter } from '@angular/router';
 
 @Component({

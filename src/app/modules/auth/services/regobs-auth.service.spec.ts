@@ -2,7 +2,7 @@ import { HttpErrorResponse, provideHttpClient, withXhr } from '@angular/common/h
 import { fakeAsync, flush, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { AuthorizationServiceConfiguration, Requestor, StorageBackend, TokenResponseJson } from '@openid/appauth';
-import { provideTestLogger } from '../../shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
 import { RegobsAuthService, TOKEN_RESPONSE_FULL_KEY, TOKEN_RESPONSE_KEY } from './regobs-auth.service';
 import { AuthService, Browser, DefaultBrowser } from 'ionic-appauth';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';

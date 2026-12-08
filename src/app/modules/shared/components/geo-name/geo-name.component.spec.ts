@@ -1,24 +1,25 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { GeoNameComponent } from './geo-name.component';
 import { GeoHelperService } from '../../services/geo-helper/geo-helper.service';
-import { Spied, provideMock } from '../../../../core/helpers/spied';
+import type { Mocked } from 'vitest';
+import { provideMock } from 'src/testing/provide-mock';
 import { of } from 'rxjs';
 import { GeoHazard } from 'src/app/modules/common-core/models';
 
 describe('GeoNameComponent', () => {
   let component: GeoNameComponent;
   let fixture: ComponentFixture<GeoNameComponent>;
-  let geoHelperService: Spied<GeoHelperService>;
+  let geoHelperService: Mocked<GeoHelperService>;
   const dummyname = 'dummyname';
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [GeoNameComponent],
-      providers: [provideMock(GeoHelperService)],
+      providers: [provideMock(GeoHelperService, { getName$: vi.fn() })],
     });
 
-    geoHelperService = TestBed.inject(GeoHelperService) as unknown as Spied<GeoHelperService>;
-    geoHelperService.getName$.and.returnValue(of(dummyname));
+    geoHelperService = TestBed.inject(GeoHelperService) as unknown as Mocked<GeoHelperService>;
+    geoHelperService.getName$.mockReturnValue(of(dummyname));
 
     fixture = TestBed.createComponent(GeoNameComponent);
     fixture.componentRef.setInput('geoHazards', [GeoHazard.Snow]);

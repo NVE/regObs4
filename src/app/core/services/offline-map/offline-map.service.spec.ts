@@ -1,7 +1,7 @@
 import { Platform } from '@ionic/angular';
 import { Platforms } from '@ionic/core';
 import { ReplaySubject, of } from 'rxjs';
-import { provideTestLogger } from '../../../modules/shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
 import { CompoundPackage } from '../../../pages/offline-map/metadata.model';
 import { OfflineMapService } from './offline-map.service';
 import { ProgressStep } from './progress-step.model';

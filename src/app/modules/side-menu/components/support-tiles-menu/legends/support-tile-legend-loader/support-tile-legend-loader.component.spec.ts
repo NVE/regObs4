@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { SupportTileLegendLoaderComponent } from './support-tile-legend-loader.component';
 import { provideTranslateService } from '@ngx-translate/core';
-import { provideTestLogger } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
 
 describe('SupportTileLegendLoaderComponent', () => {
   let component: SupportTileLegendLoaderComponent;
