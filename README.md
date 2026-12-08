@@ -6,6 +6,20 @@ This is the Varsom RegObs app version 4. It is based on code from version 3 but 
 
 1. Install packages (`npm install`)
 2. Lag versjonsfil (`npm run create-version-file`)
+3. Installer Chromium for enhetstestene (`npx playwright install chromium`)
+
+## Enhetstester
+
+Enhetstestene kjører med Vitest i Chromium (via Playwright).
+
+```
+npm test                 # alle tester, én gang, uten synlig nettleser
+npm run test-watch       # watch-modus med synlig nettleser, for feilsøking
+npx ng test --watch=false --include='src/app/core/services/draft/**/*.spec.ts'   # bare utvalgte spec-filer
+```
+
+`npm run test-ci` brukes i Azure-pipelinene og skriver testrapporten til `test-reports/TESTS-vitest.xml`.
+Mer om kommandoene i [build-testing.instructions.md](.github/instructions/build-testing.instructions.md), og om hvordan vi skriver tester i [testing.instructions.md](.github/instructions/testing.instructions.md).
 
 ## Debug and test on device
 
