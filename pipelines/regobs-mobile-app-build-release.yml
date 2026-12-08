@@ -198,6 +198,7 @@ steps:
       configuration: 'Release'
       sdk: 'iphoneos'
       xcodeVersion: '26'
+      useXcpretty: false
       # iOS-prosjektet bruker Swift Package Manager (ikke CocoaPods), så vi bygger prosjektfilen direkte
       xcWorkspacePath: '$(system.defaultworkingdirectory)/ios/App/App.xcodeproj'
       scheme: 'App'
