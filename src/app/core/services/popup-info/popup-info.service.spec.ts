@@ -1,17 +1,17 @@
 import { TestBed } from '@angular/core/testing';
-
-import { PopupInfoService } from './popup-info.service';
-import moment from 'moment';
+import { AlertController } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
-import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
-import { TestLoggingService } from 'src/testing/test-logging';
+import moment from 'moment';
+import { provideMock } from 'src/testing/provide-mock';
+import { UserSettingService } from '../user-setting/user-setting.service';
+import { PopupInfoService } from './popup-info.service';
 
 describe('PopupInfoService', () => {
   let service: PopupInfoService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [{ provide: LoggingService, useClass: TestLoggingService }, provideTranslateService()],
+      providers: [provideMock(UserSettingService), provideMock(AlertController), provideTranslateService()],
     });
     service = TestBed.inject(PopupInfoService);
   });
