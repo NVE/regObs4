@@ -28,9 +28,7 @@ const tokenIssuedAt = (issuedAt: number): TokenResponseFullJson => ({
   refresh_token_expires_in: '86400',
 });
 
-// TODO(vitest): Builderen ser bort fra "browser"-feltet, så ionic-appauth får Node-versjonen av uuid
-// (crypto.randomFillSync finnes ikke i nettleseren). Fjern skip når vitest-base.config.mts har et uuid-alias.
-describe.skip('RegobsAuthServiceOverride.shouldTokensBeCleared', () => {
+describe('RegobsAuthServiceOverride.shouldTokensBeCleared', () => {
   let storage: InMemoryStorageBackend;
   let service: RegobsAuthServiceOverride;
 

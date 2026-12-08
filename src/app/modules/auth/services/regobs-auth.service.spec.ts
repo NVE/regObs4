@@ -98,9 +98,7 @@ const authTestProviders = (tokenResponse: Partial<TokenResponseJson>, connected$
   },
 ];
 
-// TODO(vitest): Builderen ser bort fra "browser"-feltet, så ionic-appauth får Node-versjonen av uuid
-// (crypto.randomFillSync finnes ikke i nettleseren). Fjern skip når vitest-base.config.mts har et uuid-alias.
-describe.skip('RegobsAuthService', () => {
+describe('RegobsAuthService', () => {
   describe('with a fresh token', () => {
     let service: RegobsAuthService;
     let authService: AuthService;
