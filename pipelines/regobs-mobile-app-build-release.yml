@@ -206,13 +206,8 @@ steps:
       archivePath: '$(system.defaultworkingdirectory)/ios/build/outputs'
       exportPath: 'output/iphoneos/Release'
       exportOptions: 'auto'
-      signingOption: 'manual'
-      #signingIdentity: 'iPhone Distribution'
-      #provisioningProfileUuid: 'c996749d-5726-486d-b0ad-01937768b6b1'
-      #provisioningProfileName: 'regobs-dist-2023-11-01'
-      teamId: '43L5B5X2PE'
-      signingIdentity: '$(APPLE_CERTIFICATE_SIGNING_IDENTITY)'
-      provisioningProfileUuid: '$(APPLE_PROV_PROFILE_UUID)'
+      # Use the app target's project signing settings; task-level profiles are also applied to SPM targets.
+      signingOption: 'default'
 
   # Sentry trenger dSYM-filene fra arkivet for å vise lesbare stack traces for native krasj på iOS
   - task: Npm@1
