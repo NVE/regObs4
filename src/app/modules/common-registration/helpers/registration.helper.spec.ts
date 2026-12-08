@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { RegistrationDraft } from 'src/app/core/services/draft/draft-model';
 import { GeoHazard } from '../../common-core/models';
 import { RegistrationViewModel } from '../../common-regobs-api';
