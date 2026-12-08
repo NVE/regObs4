@@ -1,30 +1,29 @@
-import type { MockedObject } from 'vitest';
+import type { KeyboardPlugin } from '@capacitor/keyboard';
+import type { Mocked } from 'vitest';
 import { showKeyboardAccessoryBar } from './keyboard-utils';
 
 describe('showKeyboardAccessoryBar', () => {
-  let keyboard: MockedObject<{
-    setAccessoryBarVisible: (options: { isVisible: boolean }) => Promise<void>;
-  }>;
+  let keyboard: Mocked<Pick<KeyboardPlugin, 'setAccessoryBarVisible'>>;
 
   beforeEach(() => {
-    keyboard = {
-      setAccessoryBarVisible: vi.fn().mockName('Keyboard.setAccessoryBarVisible').mockReturnValue(Promise.resolve()),
-    };
+    keyboard = { setAccessoryBarVisible: vi.fn(async () => undefined) };
   });
 
   it('viser tilbehørslinja på native iOS', async () => {
     await showKeyboardAccessoryBar('ios', keyboard);
-    expect(keyboard.setAccessoryBarVisible).toHaveBeenCalledTimes(1);
-    expect(keyboard.setAccessoryBarVisible).toHaveBeenCalledWith({ isVisible: true });
+
+    expect(keyboard.setAccessoryBarVisible).toHaveBeenCalledExactlyOnceWith({ isVisible: true });
   });
 
   it('kaller ikke Keyboard-pluginen på web', async () => {
     await showKeyboardAccessoryBar('web', keyboard);
+
     expect(keyboard.setAccessoryBarVisible).not.toHaveBeenCalled();
   });
 
   it('kaller ikke Keyboard-pluginen på Android', async () => {
     await showKeyboardAccessoryBar('android', keyboard);
+
     expect(keyboard.setAccessoryBarVisible).not.toHaveBeenCalled();
   });
 });
