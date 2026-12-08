@@ -1,34 +1,22 @@
 import { TestBed } from '@angular/core/testing';
-
-import { GeoHelperService } from './geo-helper.service';
-import { TranslateService } from '@ngx-translate/core';
-import { provideMock } from 'src/testing/provide-mock';
+import { provideTranslateService } from '@ngx-translate/core';
 import { GeoHazard } from 'src/app/modules/common-core/models';
+import { GeoHelperService } from './geo-helper.service';
 
-describe('GeoHelperService', () => {
-  let geoHelperService: GeoHelperService;
+describe('GeoHelperService.getTranslationKey', () => {
+  let service: GeoHelperService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideMock(TranslateService)],
-    });
-    geoHelperService = TestBed.inject(GeoHelperService);
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    service = TestBed.inject(GeoHelperService);
   });
 
-  it('should be created', () => {
-    expect(geoHelperService).toBeTruthy();
-  });
-
-  it('geoHazard snow should return translation key GEO_HAZARDS.SNOW', () => {
-    expect(geoHelperService.getTranslationKey(GeoHazard.Snow)).toEqual('GEO_HAZARDS.SNOW');
-  });
-  it('geoHazard water should return translation key GEO_HAZARDS.WATER', () => {
-    expect(geoHelperService.getTranslationKey(GeoHazard.Water)).toEqual('GEO_HAZARDS.WATER');
-  });
-  it('geoHazard dirt should return translation key GEO_HAZARDS.DIRT', () => {
-    expect(geoHelperService.getTranslationKey(GeoHazard.Soil)).toEqual('GEO_HAZARDS.DIRT');
-  });
-  it('geoHazard ice should return translation key GEO_HAZARDS.ICE', () => {
-    expect(geoHelperService.getTranslationKey(GeoHazard.Ice)).toEqual('GEO_HAZARDS.ICE');
+  it.each([
+    { geoHazard: GeoHazard.Snow, key: 'GEO_HAZARDS.SNOW' },
+    { geoHazard: GeoHazard.Water, key: 'GEO_HAZARDS.WATER' },
+    { geoHazard: GeoHazard.Soil, key: 'GEO_HAZARDS.DIRT' },
+    { geoHazard: GeoHazard.Ice, key: 'GEO_HAZARDS.ICE' },
+  ])('returns $key for geoHazard $geoHazard', ({ geoHazard, key }) => {
+    expect(service.getTranslationKey(geoHazard)).toBe(key);
   });
 });

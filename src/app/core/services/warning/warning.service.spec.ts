@@ -1,61 +1,38 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
-import { TestBed, inject } from '@angular/core/testing';
-import { WarningService } from './warning.service';
 import { HttpClient } from '@angular/common/http';
-import { UserSettingService } from '../user-setting/user-setting.service';
-import { MapService } from '../../../modules/map/services/map/map.service';
-import { DataLoadService } from '../../../modules/data-load/services/data-load.service';
+import { TestBed } from '@angular/core/testing';
 import { Platform } from '@ionic/angular';
-import { LoggingService } from '../../../modules/shared/services/logging/logging.service';
-import { DbHelperService } from '../db-helper/db-helper.service';
-import { LangKey, GeoHazard } from 'src/app/modules/common-core/models';
 import moment from 'moment';
+import { GeoHazard, LangKey } from 'src/app/modules/common-core/models';
+import { provideMock } from 'src/testing/provide-mock';
+import { provideTestLogger } from 'src/testing/test-logging';
+import warningApiTestResult from '../../../../assets/test/warning-api-test-result.json';
+import warningApiTestTrond from '../../../../assets/test/warning-api-test-trond.json';
+import floodResult18 from '../../../../../test-files/flood-result-18.json';
+import { DataLoadService } from '../../../modules/data-load/services/data-load.service';
+import { MapService } from '../../../modules/map/services/map/map.service';
+import { DbHelperService } from '../db-helper/db-helper.service';
+import { UserSettingService } from '../user-setting/user-setting.service';
 import { IWarningApiResult } from './warning-api-result.interface';
+import { WarningService } from './warning.service';
 
 describe('WarningService', () => {
-  let httpClient: HttpClient;
-  let userSettingService: UserSettingService;
-  let mapService: MapService;
-  let dataLoadService: DataLoadService;
-  let platform: Platform;
-  let loggingService: LoggingService;
-  let dbHelperService: DbHelperService;
   let service: WarningService;
 
   beforeEach(() => {
-    httpClient = {} as HttpClient;
-    userSettingService = {} as UserSettingService;
-    mapService = {} as MapService;
-    dataLoadService = {} as DataLoadService;
-    platform = {} as Platform;
-    loggingService = {} as LoggingService;
-    dbHelperService = {} as DbHelperService;
-    // httpClient = jasmine.createSpyObj('HttpClient', { _: true });
-    // userSettingService = jasmine.createSpyObj('UserSettingService', { _: true });
-    // mapService = jasmine.createSpyObj('MapService', { _: true });
-    // dataLoadService = jasmine.createSpyObj('DataLoadService', { _: true });
-    // platform = jasmine.createSpyObj('Platform', { _: true });
-    // nativeHttp = jasmine.createSpyObj('HTTP', { _: true });
-    // loggingService = jasmine.createSpyObj('LoggingService', { _: true });
-    // dbHelperService = jasmine.createSpyObj('DbHelperService', { _: true });
-
+    // aggregateWarningRegions bruker ingen av avhengighetene, så de er tomme mocker
     TestBed.configureTestingModule({
       providers: [
-        { provide: HttpClient, useValue: httpClient },
-        { provide: UserSettingService, useValue: userSettingService },
-        { provide: MapService, useValue: mapService },
-        { provide: DataLoadService, useValue: dataLoadService },
-        { provide: Platform, useValue: platform },
-        { provide: LoggingService, useValue: loggingService },
-        { provide: DbHelperService, useValue: dbHelperService },
-        WarningService,
+        provideMock(HttpClient),
+        provideMock(UserSettingService),
+        provideMock(MapService),
+        provideMock(DataLoadService),
+        provideMock(Platform),
+        provideMock(DbHelperService),
+        provideTestLogger(),
       ],
     });
+    service = TestBed.inject(WarningService);
   });
-
-  beforeEach(inject([WarningService], (warningService: WarningService) => {
-    service = warningService;
-  }));
 
   it('should be created', () => {
     expect(service).toBeTruthy();
@@ -111,7 +88,7 @@ describe('WarningService', () => {
   });
 
   it('aggregateWarningRegions same full api result test', () => {
-    const warningResult = require('../../../../assets/test/warning-api-test-result.json');
+    const warningResult: IWarningApiResult[] = warningApiTestResult;
     const result = service.aggregateWarningRegions(warningResult, GeoHazard.Soil, LangKey.nb);
     const trondelag = result.filter((x) => x.id === '50_20');
     const todaysWarnings = trondelag[0].warnings.filter((x) =>
@@ -123,7 +100,7 @@ describe('WarningService', () => {
   });
 
   it('aggregateWarningRegions trondelag api result test', () => {
-    const warningResult = require('../../../../assets/test/warning-api-test-trond.json');
+    const warningResult: IWarningApiResult[] = warningApiTestTrond;
     const result = service.aggregateWarningRegions(warningResult, GeoHazard.Soil, LangKey.nb);
     const trondelag = result.filter((x) => x.id === '50_20');
     const todaysWarnings = trondelag[0].warnings.filter((x) =>
@@ -135,7 +112,7 @@ describe('WarningService', () => {
   });
 
   it('aggregateWarningRegions norland api result should show activity level 2', () => {
-    const warningResult = require('../../../../../test-files/flood-result-18.json');
+    const warningResult: IWarningApiResult[] = floodResult18;
     const result = service.aggregateWarningRegions(warningResult, GeoHazard.Water, LangKey.nb);
     const nordland = result.filter((x) => x.id === '18_60');
     const todaysWarnings = nordland[0].warnings.filter((x) =>

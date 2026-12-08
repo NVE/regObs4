@@ -11,6 +11,9 @@ name: $(Date:yyyyMMdd)$(Rev:.r)
 
 variables:
   - group: sentryProperties
+  # Vitest kjører Chromium headless når CI er satt
+  - name: CI
+    value: 'true'
 
 stages:
   - stage: 'Build'
@@ -42,6 +45,9 @@ stages:
             inputs:
               command: custom
               customCommand: 'run create-version-file'
+
+          - script: npx playwright install --with-deps chromium
+            displayName: 'Installer Chromium for Vitest (Playwright)'
 
           - task: Npm@1
             displayName: 'npm run test-ci'
