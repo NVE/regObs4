@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 // Angular-builderen eier resten av Vitest-oppsettet (nettleser, include, TestBed).
@@ -8,6 +9,11 @@ export default defineConfig({
       // Builderen ser bort fra "browser"-feltet i package.json, så uten dette får vi
       // Node-versjonen av NanoSql, som krever Buffer.
       { find: /^@nano-sql\/core$/, replacement: '@nano-sql/core/lib/index.js' },
+      // Valgfri pakke som ikke er installert (externalDependencies i build-målet).
+      {
+        find: /^marked-katex-extension$/,
+        replacement: fileURLToPath(new URL('./src/testing/marked-katex-extension.stub.ts', import.meta.url)),
+      },
     ],
   },
   test: {
