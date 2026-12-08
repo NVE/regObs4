@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { IceThicknessPage } from './ice-thickness.page';
-import { GeoHazard } from 'src/app/modules/common-core/models';
-import { provideTestLogger } from 'src/testing/test-logging';
-import { DraftRepositoryService } from 'src/app/core/services/draft/draft-repository.service';
-import { NewAttachmentService } from 'src/app/modules/common-registration/registration.services';
+import { AppMode, GeoHazard } from 'src/app/modules/common-core/models';
+import { of } from 'rxjs';
+import { UserSettingService } from 'src/app/core/services/user-setting/user-setting.service';
+import { provideMock } from 'src/testing/provide-mock';
 import { provideTranslateService } from '@ngx-translate/core';
-import { provideIonicAngular } from '@ionic/angular';
+import { ModalController } from '@ionic/angular';
 import { provideRouter } from '@angular/router';
+import { BasePageService } from '../../base-page-service';
 import { SyncStatus } from 'src/app/modules/common-registration/registration.models';
 import { IceThicknessEditModel } from 'src/app/modules/common-regobs-api';
 
@@ -17,11 +18,10 @@ describe('IceThicknessPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        provideIonicAngular(),
-        provideTestLogger(),
         provideTranslateService(),
-        { provide: DraftRepositoryService, useValue: null },
-        { provide: NewAttachmentService, useValue: null },
+        provideMock(BasePageService),
+        provideMock(ModalController),
+        provideMock(UserSettingService, { appMode$: of(AppMode.Prod) }),
       ],
     });
     const fixture = TestBed.createComponent(IceThicknessPage);
