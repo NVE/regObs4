@@ -205,7 +205,9 @@ steps:
       packageApp: true
       archivePath: '$(system.defaultworkingdirectory)/ios/build/outputs'
       exportPath: 'output/iphoneos/Release'
-      exportOptions: 'auto'
+      # Eksport krever eksplisitt profilkobling når Azure-steget ikke finner prosjektets signeringsstil.
+      exportOptions: 'plist'
+      exportOptionsPlist: '$(system.defaultworkingdirectory)/pipelines/ios-export-options.plist'
       # Use the app target's project signing settings; task-level profiles are also applied to SPM targets.
       signingOption: 'default'
 
