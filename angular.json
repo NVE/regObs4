@@ -131,6 +131,7 @@
             "buildTarget": "app:build",
             "tsConfig": "src/tsconfig.spec.json",
             "runnerConfig": "vitest-base.config.mts",
+            "setupFiles": ["src/testing/setup.ts"],
             "browsers": ["chromium"]
           }
         },
