@@ -27,7 +27,7 @@ expect(injectMock(GeoHelperService).getName$).toHaveBeenCalledOnce();
 - `provideMock` is Angular's documented `useValue` + `Mocked<T>` stub pattern (<https://angular.dev/guide/testing/services#replacing-a-dependency-with-a-stub>) in one line. Methods you leave out are `undefined`, so a test that calls an unexpected method fails loudly.
 - Change behaviour per test with `injectMock(Service).method.mockReturnValue(…)`.
 - Don't use `useClass` fakes (except the subclass case below), `useValue` literals for services, `{}`/`null` placeholders or `vi.mock()` of app code. The builder blocks `vi.mock()` for relative paths anyway.
-- `injectMock(Service)` is `TestBed.inject(Service)` typed as `Mocked<Service>`, so specs need no casts.
+- `injectMock(Service)` is `TestBed.inject(Service)` typed as `Mocked<Service>`, so specs need no casts. When a spec needs the type itself, use `import type { Mocked } from 'vitest'` (types are not globals).
 - Non-class tokens (`'OnReset'`, `InjectionToken`s) use a plain `{ provide, useValue }` with a `Mocked<T>` object.
 - Component-level providers are replaced with `TestBed.overrideComponent(C, { set: { providers: [...] } })`.
 - `vi.spyOn` is for spying on a real object (for example `Capacitor.getPlatform`). Spies are restored after every test by the shared config (`restoreMocks: true`).
@@ -58,11 +58,11 @@ Hand-written fakes exist only for cross-cutting services, each with one home in 
 
 ## Async and time
 
-- Tests are `async` functions. Await promises; turn observables into promises with `firstValueFrom`/`lastValueFrom`. No `done` callbacks, no `fakeAsync`, `tick`, `flush` or `waitForAsync`. Angular no longer recommends `fakeAsync` (<https://angular.dev/guide/testing/components-scenarios#async-tests-with-zonejs-and-fakeasync>).
+- Tests are `async` functions. Await promises; turn observables into promises with `firstValueFrom`/`lastValueFrom`. No `done` callbacks, no `fakeAsync`, `tick`, `flush` or `waitForAsync`. Vitest passes its test context as the first argument, not a `done` callback, so a test that waits for `done()` finishes at once and passes without running its assertions. Angular no longer recommends `fakeAsync` (<https://angular.dev/guide/testing/components-scenarios#async-tests-with-zonejs-and-fakeasync>).
 - Promise assertions: `await expect(promise).resolves.toEqual(…)` and `await expect(promise).rejects.toThrow(…)`. Always `await` them, or the assertion never runs.
 - Time: `vi.useFakeTimers()` **before** the code under test starts its timers or subscribes to rxjs `delay`/`timer`/`debounceTime`. Then use `await vi.advanceTimersByTimeAsync(ms)`. Use `vi.runAllTimersAsync()` only when there are no intervals, because it throws on endless intervals. The shared setup calls `vi.useRealTimers()` after each test.
 - Fixed date: `vi.setSystemTime(new Date(…))` (replaces `jasmine.clock().mockDate`).
-- Fake timers also fake `Date`, `requestAnimationFrame` and `performance` (<https://vitest.dev/config/faketimers>). Angular's rendering relies on these, so in a component test with fake timers, render by advancing timers (`await vi.advanceTimersByTimeAsync(0)`) if `whenStable()` doesn't resolve.
+- Fake timers also fake `Date`, `requestAnimationFrame` and `performance` (<https://vitest.dev/config/faketimers>). Angular's rendering relies on these, so with fake timers on, `fixture.whenStable()` does not resolve by itself. Advance timers first (`await vi.advanceTimersByTimeAsync(0)`), then `await fixture.whenStable()`.
 
 ## Style
 
