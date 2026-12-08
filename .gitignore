@@ -40,6 +40,7 @@ build.json
 sentry.properties
 .env
 test-reports/
+.vitest/
 .vscode/plugins.json
 .vscode/typings/jquery/jquery.d.ts
 typings/cordova-typings.d.ts
