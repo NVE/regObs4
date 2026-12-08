@@ -1,46 +1,46 @@
-import { CUSTOM_ELEMENTS_SCHEMA, importProvidersFrom } from '@angular/core';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-
-import { ModalMapImagePage } from './modal-map-image.page';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ModalController } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
-import { LeafletModule } from '@bluehalo/ngx-leaflet';
-import { provideIonicAngular } from '@ionic/angular';
-import { ImageLocation } from '../../../../core/models/image-location.model';
 import L from 'leaflet';
+import { of } from 'rxjs';
+import { UserSetting } from 'src/app/core/models/user-settings.model';
+import { UserSettingService } from 'src/app/core/services/user-setting/user-setting.service';
 import { GeoHazard } from 'src/app/modules/common-core/models';
+import { injectMock, provideMock } from 'src/testing/provide-mock';
 import { provideTestLogger } from 'src/testing/test-logging';
+import { ModalMapImagePage } from './modal-map-image.page';
 
 describe('ModalMapImagePage', () => {
-  let component: ModalMapImagePage;
   let fixture: ComponentFixture<ModalMapImagePage>;
 
-  beforeEach(waitForAsync(() => {
+  beforeEach(async () => {
+    vi.useFakeTimers();
     TestBed.configureTestingModule({
-      providers: [
-        provideIonicAngular(),
-        provideTranslateService(),
-        importProvidersFrom([CommonModule, FormsModule, LeafletModule]),
-        provideTestLogger(),
-      ],
       imports: [ModalMapImagePage],
-      schemas: [CUSTOM_ELEMENTS_SCHEMA],
-    }).compileComponents();
-  }));
-
-  beforeEach(() => {
+      providers: [
+        provideTranslateService(),
+        provideTestLogger(),
+        provideMock(ModalController, { dismiss: vi.fn(async () => true) }),
+        // MapLayersService velger kartlag ut fra brukerens innstillinger
+        provideMock(UserSettingService, { userSetting$: of({} as UserSetting) }),
+      ],
+    });
     fixture = TestBed.createComponent(ModalMapImagePage);
-    const location: ImageLocation = {
-      latLng: L.latLng([0, 0]),
-      geoHazard: GeoHazard.Snow,
-    };
-    fixture.componentRef.setInput('location', location);
-    fixture.autoDetectChanges();
-    component = fixture.componentInstance;
+    fixture.componentRef.setInput('location', { latLng: L.latLng([60, 10]), geoHazard: GeoHazard.Snow });
+    await vi.advanceTimersByTimeAsync(0);
+    await fixture.whenStable();
+    // MapImageComponent kaller invalidateSize på kartet ti ganger med 50 ms mellomrom etter at det er klart.
+    // Kjør dem ferdig her, ellers kommer de etter at kartet er fjernet, og Leaflet kaster feil.
+    await vi.advanceTimersByTimeAsync(500);
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('shows a Leaflet map of the location', () => {
+    expect(fixture.nativeElement.querySelector('app-map-image .leaflet-container')).not.toBeNull();
+  });
+
+  it('dismisses the modal from the close button', () => {
+    fixture.nativeElement.querySelector('.close-button').click();
+
+    expect(injectMock(ModalController).dismiss).toHaveBeenCalledOnce();
   });
 });

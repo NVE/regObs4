@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { UserSettingService } from 'src/app/core/services/user-setting/user-setting.service';
 import { GeoCodeService } from 'src/app/modules/common-regobs-api';
+import { provideMock } from 'src/testing/provide-mock';
 
 const DRAMMEN_CITY: Navn = {
   skrivemåte: 'Drammen',
@@ -112,11 +113,7 @@ describe('Service: LocationSearchService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        { provide: HttpClient, useValue: null },
-        { provide: UserSettingService, useValue: null },
-        { provide: GeoCodeService, useValue: null },
-      ],
+      providers: [provideMock(HttpClient), provideMock(UserSettingService), provideMock(GeoCodeService)],
     });
     locationSearchService = TestBed.inject(MapSearchService);
   });
