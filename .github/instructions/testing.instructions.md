@@ -61,7 +61,7 @@ Hand-written fakes exist only for cross-cutting services, each with one home in 
 - Tests are `async` functions. Await promises; turn observables into promises with `firstValueFrom`/`lastValueFrom`. No `done` callbacks, no `fakeAsync`, `tick`, `flush` or `waitForAsync`. Vitest passes its test context as the first argument, not a `done` callback, so a test that waits for `done()` finishes at once and passes without running its assertions. Angular no longer recommends `fakeAsync` (<https://angular.dev/guide/testing/components-scenarios#async-tests-with-zonejs-and-fakeasync>).
 - Promise assertions: `await expect(promise).resolves.toEqual(…)` and `await expect(promise).rejects.toThrow(…)`. Always `await` them, or the assertion never runs.
 - Time: `vi.useFakeTimers()` **before** the code under test starts its timers or subscribes to rxjs `delay`/`timer`/`debounceTime`. Then use `await vi.advanceTimersByTimeAsync(ms)`. Use `vi.runAllTimersAsync()` only when there are no intervals, because it throws on endless intervals. The shared setup calls `vi.useRealTimers()` after each test.
-- Fixed date: `vi.setSystemTime(new Date(…))` (replaces `jasmine.clock().mockDate`).
+- Fixed date: `vi.setSystemTime(new Date(…))` (replaces the old clock mock's `mockDate`).
 - Fake timers also fake `Date`, `requestAnimationFrame` and `performance` (<https://vitest.dev/config/faketimers>). Angular's rendering relies on these, so with fake timers on, `fixture.whenStable()` does not resolve by itself. Advance timers first (`await vi.advanceTimersByTimeAsync(0)`), then `await fixture.whenStable()`.
 
 ## Style
@@ -73,36 +73,11 @@ Hand-written fakes exist only for cross-cutting services, each with one home in 
 
 ## Examples
 
+Each example is copied from the named spec, without its imports. Copy the style, not the names.
+
 ### Service: `app-reset.service.spec.ts`
 
-Before:
-
-```ts
-beforeEach(() => {
-  dbHelperService = jasmine.createSpyObj('DbHelperService', { resetDb: () => Promise.resolve() });
-  loggingService = jasmine.createSpyObj('LoggingService', {
-    log: () => {
-      return;
-    },
-  });
-  firstResetService = jasmine.createSpyObj('OnReset', ['appOnReset', 'appOnResetComplete']);
-  secondResetService = jasmine.createSpyObj('OnReset', ['appOnReset', 'appOnResetComplete']);
-  TestBed.configureTestingModule({
-    providers: [
-      { provide: DbHelperService, useValue: dbHelperService },
-      { provide: LoggingService, useValue: loggingService },
-      { provide: 'OnReset', useValue: firstResetService, multi: true },
-      { provide: 'OnReset', useValue: secondResetService, multi: true },
-    ],
-  });
-});
-
-beforeEach(inject([AppResetService], (appResetService: AppResetService) => {
-  service = appResetService;
-}));
-```
-
-After:
+Boundaries (`DbHelperService`, logging) are replaced, and the `'OnReset'` multi-provider token gets plain `Mocked<OnReset>` objects.
 
 ```ts
 describe('AppResetService', () => {
@@ -138,30 +113,7 @@ describe('AppResetService', () => {
 
 ### Component: `geo-name.component.spec.ts`
 
-Before:
-
-```ts
-beforeEach(() => {
-  TestBed.configureTestingModule({ imports: [GeoNameComponent], providers: [provideMock(GeoHelperService)] });
-  geoHelperService = TestBed.inject(GeoHelperService) as unknown as Spied<GeoHelperService>;
-  geoHelperService.getName$.and.returnValue(of(dummyname));
-  fixture = TestBed.createComponent(GeoNameComponent);
-  fixture.componentRef.setInput('geoHazards', [GeoHazard.Snow]);
-  component = fixture.componentInstance;
-  fixture.autoDetectChanges();
-});
-
-it('should display observable name from geoHelperService', async () => {
-  await fixture.whenStable();
-  const htmlElement: HTMLElement = fixture.debugElement.nativeElement;
-  expect(geoHelperService.getName$).toHaveBeenCalled();
-  expect(geoHelperService.getName$).toHaveBeenCalledTimes(1);
-  expect(component.name()).toBe(dummyname);
-  expect(htmlElement.textContent).toBe(dummyname);
-});
-```
-
-After:
+Act, Wait, Assert: set the input, `await fixture.whenStable()`, assert on the DOM.
 
 ```ts
 describe('GeoNameComponent', () => {
@@ -187,45 +139,27 @@ describe('GeoNameComponent', () => {
 
 ### Time: `user-setting-service.spec.ts`
 
-Before:
+An excerpt: the `beforeEach` and the first test. `vi.useFakeTimers()` runs in `beforeEach`, before `init()` subscribes to the rxjs `delay`. The spec subclasses the service to replace its protected storage methods (the allowed exception above); `getUserSettingsFromDb` returns the stored settings after `delay(1000)`, and `saveSpy` is a `vi.fn()` created in `beforeEach`.
 
 ```ts
-it('should not be possible to overwrite usersettings using the update method early', fakeAsync(() => {
-  // ...configureTestingModule
-  const service = TestBed.inject(UserSettingService);
-  service.init();
-
-  // Update usersettings early (before waiting for userSettings$)
-  service.updateUserSettings({ copyright: 'Kantkorn48' });
-
-  tick(300);
-  // Vent litt, men siden det tar 1 sek å lese fra db bør den ikke ha lagret noe enda
-  // (Da hadde vi risikert å overskrevet data, siden lesing tar 1 sek)
-
-  expect(saveSpy).toHaveBeenCalledTimes(0);
-  expect(db).toEqual({ photographer: 'Hestejente3000' });
-
-  tick(1500);
-  // Nå bør den ha lagra.
-
-  expect(saveSpy).toHaveBeenCalledTimes(1);
-  expect(db).toEqual({ photographer: 'Hestejente3000', copyright: 'Kantkorn48' });
-
-  // Sjekk at public usersettings også stemmer
-  const userSettings = firstValueFrom(service.userSetting$);
-  expectAsync(userSettings).toBeResolvedTo({
-    photographer: 'Hestejente3000',
-    copyright: 'Kantkorn48',
-  } as unknown as UserSetting);
-}));
-```
-
-After (`saveSpy` is now `vi.fn(...)`, created in `beforeEach`; the `expectAsync` before was never awaited and so never ran):
-
-```ts
-it('does not save an early update before the stored settings are read', async () => {
+beforeEach(() => {
+  db = { photographer: 'Hestejente3000' };
+  saveSpy = vi.fn((userSetting) => {
+    db = { ...userSetting };
+    return of([db as UserSetting]);
+  });
+  // Før init(), slik at delay() i getUserSettingsFromDb bruker falske timere
   vi.useFakeTimers();
-  // ...configureTestingModule
+  TestBed.configureTestingModule({
+    providers: [
+      provideTranslateService(),
+      provideTestLogger(),
+      { provide: UserSettingService, useClass: UserSettingServiceWithoutExternalDeps },
+    ],
+  });
+});
+
+it('does not save an early update before the stored settings are read', async () => {
   const service = TestBed.inject(UserSettingService);
   service.init();
   service.updateUserSettings({ copyright: 'Kantkorn48' });
