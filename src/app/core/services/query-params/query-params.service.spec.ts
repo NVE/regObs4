@@ -1,17 +1,15 @@
 import { TestBed } from '@angular/core/testing';
-
-import { QueryParamsService } from './query-params.service';
+import { provideRouter, Router } from '@angular/router';
+import moment from 'moment-timezone';
 import { GeoHazard } from 'src/app/modules/common-core/models';
-import { ActivatedRoute, Router } from '@angular/router';
 import { URL_PARAM_DAYSBACK, URL_PARAM_FROMDATE, URL_PARAM_TODATE } from '../search-criteria/url-params';
-import moment from 'moment';
+import { QueryParamsService } from './query-params.service';
 
 describe('QueryParamsService', () => {
   let service: QueryParamsService;
   let router: Router;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const expectQueryParameterToHaveBeenApplied = (key: string, value: any) => {
+  const expectQueryParameterToHaveBeenApplied = (key: string, value: string | null) => {
     const url = new URL(document.location.href + router.url);
     if (!value) {
       expect(url.searchParams.has(key)).toBe(false);
@@ -21,18 +19,13 @@ describe('QueryParamsService', () => {
   };
 
   beforeEach(() => {
-    vi.useFakeTimers();
     moment.tz.setDefault('Europe/Oslo');
-
-    TestBed.configureTestingModule({
-      providers: [{ provide: ActivatedRoute, useValue: undefined }],
-    });
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
     router = TestBed.inject(Router);
     service = TestBed.inject(QueryParamsService);
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     moment.tz.setDefault();
   });
 

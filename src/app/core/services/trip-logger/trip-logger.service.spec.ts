@@ -1,13 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { AlertController, ToastController } from '@ionic/angular';
-import { TranslateService } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import { InanoSQLInstance } from '@nano-sql/core/lib/interfaces';
 import { of } from 'rxjs';
 import { AppMode } from 'src/app/modules/common-core/models';
 import { TripService } from 'src/app/modules/common-regobs-api/services';
-import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
-import { TestLoggingService } from 'src/testing/test-logging';
+import { provideMock } from 'src/testing/provide-mock';
+import { provideTestLogger } from 'src/testing/test-logging';
 import { NanoSql } from '../../../../nanosql';
 import { UserSettingService } from '../user-setting/user-setting.service';
 import { isTripFromToday, isTripNotFoundError, TripLoggerService } from './trip-logger.service';
@@ -40,34 +40,33 @@ describe('TripLoggerService.cleanupOldLegacyTrip', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        TripLoggerService,
-        { provide: UserSettingService, useValue: { appMode$: of(AppMode.Test) } },
-        { provide: TripService, useValue: {} },
-        { provide: TranslateService, useValue: {} },
-        { provide: AlertController, useValue: {} },
-        { provide: ToastController, useValue: {} },
-        { provide: LoggingService, useClass: TestLoggingService },
+        provideMock(UserSettingService, { appMode$: of(AppMode.Test) }),
+        provideMock(TripService),
+        provideMock(AlertController),
+        provideMock(ToastController),
+        provideTranslateService(),
+        provideTestLogger(),
       ],
     });
     service = TestBed.inject(TripLoggerService);
   });
 
-  it('resolves without error when there is no old trip', async () => {
-    await expect(service.cleanupOldLegacyTrip()).resolves.not.toThrow();
+  it('deletes nothing when there is no old trip', async () => {
+    await service.cleanupOldLegacyTrip();
     expect(deleteCount).toBe(0);
   });
 
   it('deletes the trip when it is from an earlier day', async () => {
     tripsInDb = [{ id: 'legacytrip', timestamp: moment().subtract(1, 'day').unix(), request: {} }];
 
-    await expect(service.cleanupOldLegacyTrip()).resolves.not.toThrow();
+    await service.cleanupOldLegacyTrip();
     expect(deleteCount).toBe(1);
   });
 
   it('keeps the trip when it is from today', async () => {
     tripsInDb = [{ id: 'legacytrip', timestamp: moment().unix(), request: {} }];
 
-    await expect(service.cleanupOldLegacyTrip()).resolves.not.toThrow();
+    await service.cleanupOldLegacyTrip();
     expect(deleteCount).toBe(0);
   });
 });

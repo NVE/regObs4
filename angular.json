@@ -134,11 +134,8 @@
             "setupFiles": ["src/testing/setup.ts"],
             "browsers": ["chromium"],
             "exclude": [
-              "src/app/core/error-handler/error-handler.class.spec.ts",
-              "src/app/core/http-interceptor/ApiInterceptor.spec.ts",
               "src/app/core/services/data-marshall/data-marshall.service.spec.ts",
               "src/app/core/services/draft/draft-to-registration.service.spec.ts",
-              "src/app/core/services/offline-map/offline-map.service.spec.ts",
               "src/app/modules/common-registration/services/add-new-attachment/file-attachment.service.spec.ts",
               "src/app/modules/common-registration/services/kdv/kdv.service.spec.ts",
               "src/app/modules/registration/pages/base-page.service.spec.ts"
