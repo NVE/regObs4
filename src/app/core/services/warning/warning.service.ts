@@ -28,6 +28,9 @@ import { LogLevel } from '../../../modules/shared/services/logging/log-level.mod
 import { UserSetting } from '../../models/user-settings.model';
 import { NSqlFullUpdateObservable } from '../../helpers/nano-sql/NSqlFullUpdateObservable';
 import { CapacitorHttp } from '@capacitor/core';
+import regions from '../../../../assets/json/regions.json';
+import avalancheRegionsGeoJson from '../../../../assets/json/varslingsomraader.json';
+import iceForecastRegions from '../../../../assets/json/ice_forecast_regions.json';
 
 const DEBUG_TAG = 'WarningService';
 
@@ -248,10 +251,7 @@ export class WarningService {
   }
 
   private getCountyWarningGroups(geoHazard: GeoHazard) {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const regions = require('../../../../assets/json/regions.json');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const regionGroups: IWarningGroup[] = regions.map((region: any) => ({
+    const regionGroups: IWarningGroup[] = regions.map((region) => ({
       id: `${region.Id}_${geoHazard}`,
       regionId: region.Id,
       regionName: region.Name,
@@ -271,11 +271,8 @@ export class WarningService {
     return regionFixedCountyNr * -1 + 22; // 22 is the max region nr (Jan Mayen)
   }
 
-  private getDefaultAvalancheWarningGroups() {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const regions = require('../../../../assets/json/varslingsomraader.json');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const avalancheRegions: IWarningGroup[] = regions.features.map((region: any) => ({
+  private getDefaultAvalancheWarningGroups(): IWarningGroup[] {
+    return avalancheRegionsGeoJson.features.map((region) => ({
       id: `${region.properties.omradeID}_${GeoHazard.Snow}`,
       regionId: `${region.properties.omradeID}`,
       regionName: region.properties.omradeNavn,
@@ -283,9 +280,7 @@ export class WarningService {
       counties: [],
       geoHazard: GeoHazard.Snow,
       warnings: [],
-      sortOrder: region.properties.sortID,
     }));
-    return avalancheRegions;
   }
 
   private getFavouritesAsObservable() {
@@ -657,13 +652,15 @@ export class WarningService {
         throw Error(`Could not download warnings from: ${url}. Status code: ${response.status}`);
       }
     } catch (err) {
-      throw Error(`Could not download warnings from: ${url}. Message: ${err instanceof Error ? err.message : err}`);
+      throw Error(`Could not download warnings from: ${url}. Message: ${err instanceof Error ? err.message : err}`, {
+        cause: err,
+      });
     }
   }
 
   private getDefaultIceForecastRegions(): IIceWarningApiResult {
     // NOTE: Mocking ice warnings for web because of missing CORS headers in api (just a static file)
-    return require('../../../../assets/json/ice_forecast_regions.json');
+    return iceForecastRegions;
   }
 
   private getDate(dateString: string) {
