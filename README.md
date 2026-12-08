@@ -11,6 +11,7 @@ This is the Varsom RegObs app version 4. It is based on code from version 3 but 
 ## Enhetstester
 
 Enhetstestene kjører med Vitest i Chromium (via Playwright).
+Vi valgte en ekte nettleser fremfor jsdom fordi jsdom mangler layout, `ResizeObserver` og `matchMedia`, som Ionic og noen av våre egne komponenter bruker. Da slapp vi feil fra testmiljøet under overgangen fra Karma. jsdom gir raskere tester og kan prøves senere som en egen migrering.
 
 ```
 npm test                 # alle tester, én gang, uten synlig nettleser
