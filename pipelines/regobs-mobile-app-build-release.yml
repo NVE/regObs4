@@ -198,20 +198,18 @@ steps:
       configuration: 'Release'
       sdk: 'iphoneos'
       xcodeVersion: '26'
+      useXcpretty: false
       # iOS-prosjektet bruker Swift Package Manager (ikke CocoaPods), så vi bygger prosjektfilen direkte
       xcWorkspacePath: '$(system.defaultworkingdirectory)/ios/App/App.xcodeproj'
       scheme: 'App'
       packageApp: true
       archivePath: '$(system.defaultworkingdirectory)/ios/build/outputs'
       exportPath: 'output/iphoneos/Release'
-      exportOptions: 'auto'
-      signingOption: 'manual'
-      #signingIdentity: 'iPhone Distribution'
-      #provisioningProfileUuid: 'c996749d-5726-486d-b0ad-01937768b6b1'
-      #provisioningProfileName: 'regobs-dist-2023-11-01'
-      teamId: '43L5B5X2PE'
-      signingIdentity: '$(APPLE_CERTIFICATE_SIGNING_IDENTITY)'
-      provisioningProfileUuid: '$(APPLE_PROV_PROFILE_UUID)'
+      # Eksport krever eksplisitt profilkobling når Azure-steget ikke finner prosjektets signeringsstil.
+      exportOptions: 'plist'
+      exportOptionsPlist: '$(system.defaultworkingdirectory)/pipelines/ios-export-options.plist'
+      # Use the app target's project signing settings; task-level profiles are also applied to SPM targets.
+      signingOption: 'default'
 
   # Sentry trenger dSYM-filene fra arkivet for å vise lesbare stack traces for native krasj på iOS
   - task: Npm@1
