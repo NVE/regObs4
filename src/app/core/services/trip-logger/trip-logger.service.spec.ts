@@ -36,7 +36,7 @@ describe('TripLoggerService.cleanupOldLegacyTrip', () => {
         },
       }),
     } as unknown as InanoSQLInstance;
-    spyOn(NanoSql, 'getInstance').and.returnValue(fakeDb);
+    vi.spyOn(NanoSql, 'getInstance').mockReturnValue(fakeDb);
 
     TestBed.configureTestingModule({
       providers: [
@@ -53,21 +53,21 @@ describe('TripLoggerService.cleanupOldLegacyTrip', () => {
   });
 
   it('resolves without error when there is no old trip', async () => {
-    await expectAsync(service.cleanupOldLegacyTrip()).toBeResolved();
+    await expect(service.cleanupOldLegacyTrip()).resolves.not.toThrow();
     expect(deleteCount).toBe(0);
   });
 
   it('deletes the trip when it is from an earlier day', async () => {
     tripsInDb = [{ id: 'legacytrip', timestamp: moment().subtract(1, 'day').unix(), request: {} }];
 
-    await expectAsync(service.cleanupOldLegacyTrip()).toBeResolved();
+    await expect(service.cleanupOldLegacyTrip()).resolves.not.toThrow();
     expect(deleteCount).toBe(1);
   });
 
   it('keeps the trip when it is from today', async () => {
     tripsInDb = [{ id: 'legacytrip', timestamp: moment().unix(), request: {} }];
 
-    await expectAsync(service.cleanupOldLegacyTrip()).toBeResolved();
+    await expect(service.cleanupOldLegacyTrip()).resolves.not.toThrow();
     expect(deleteCount).toBe(0);
   });
 });
@@ -82,7 +82,7 @@ describe('isTripFromToday', () => {
 
     const result = isTripFromToday(trip);
 
-    expect(result).toBeTrue();
+    expect(result).toBe(true);
   });
 
   it('Should return false if trip is from yesterday', () => {
@@ -93,7 +93,7 @@ describe('isTripFromToday', () => {
     };
 
     const result = isTripFromToday(trip);
-    expect(result).toBeFalse();
+    expect(result).toBe(false);
   });
 
   it('Should return false if timestamp is zero', () => {
@@ -104,7 +104,7 @@ describe('isTripFromToday', () => {
     };
 
     const result = isTripFromToday(trip);
-    expect(result).toBeFalse();
+    expect(result).toBe(false);
   });
 
   it('Should return false if timestamp is null', () => {
@@ -115,17 +115,17 @@ describe('isTripFromToday', () => {
     };
 
     const result = isTripFromToday(trip);
-    expect(result).toBeFalse();
+    expect(result).toBe(false);
   });
 
   it('Should return false if trip is null', () => {
     const result = isTripFromToday(null);
-    expect(result).toBeFalse();
+    expect(result).toBe(false);
   });
 
   it('Should return false if trip is undefined', () => {
     const result = isTripFromToday(undefined);
-    expect(result).toBeFalse();
+    expect(result).toBe(false);
   });
 });
 
@@ -147,7 +147,7 @@ describe('isTripNotFoundError', () => {
       statusText: 'OK',
     });
 
-    expect(isTripNotFoundError(err)).toBeTrue();
+    expect(isTripNotFoundError(err)).toBe(true);
   });
 
   it('should be case insensitive', () => {
@@ -165,7 +165,7 @@ describe('isTripNotFoundError', () => {
       statusText: 'OK',
     });
 
-    expect(isTripNotFoundError(err)).toBeTrue();
+    expect(isTripNotFoundError(err)).toBe(true);
   });
 
   it('should handle trip error message null', () => {
@@ -183,7 +183,7 @@ describe('isTripNotFoundError', () => {
       statusText: 'OK',
     });
 
-    expect(isTripNotFoundError(err)).toBeFalse();
+    expect(isTripNotFoundError(err)).toBe(false);
   });
 
   it('should handle trip error message numbers', () => {
@@ -201,18 +201,18 @@ describe('isTripNotFoundError', () => {
       statusText: 'OK',
     });
 
-    expect(isTripNotFoundError(err)).toBeFalse();
+    expect(isTripNotFoundError(err)).toBe(false);
   });
 
   it('should return false if not error', () => {
-    expect(isTripNotFoundError(undefined)).toBeFalse();
-    expect(isTripNotFoundError(null)).toBeFalse();
-    expect(isTripNotFoundError(12345)).toBeFalse();
-    expect(isTripNotFoundError('Hello')).toBeFalse();
-    expect(isTripNotFoundError({ foo: 'bar' })).toBeFalse();
+    expect(isTripNotFoundError(undefined)).toBe(false);
+    expect(isTripNotFoundError(null)).toBe(false);
+    expect(isTripNotFoundError(12345)).toBe(false);
+    expect(isTripNotFoundError('Hello')).toBe(false);
+    expect(isTripNotFoundError({ foo: 'bar' })).toBe(false);
   });
 
   it('should return false if not HttpErrorResponse', () => {
-    expect(isTripNotFoundError(new Error('Some other error'))).toBeFalse();
+    expect(isTripNotFoundError(new Error('Some other error'))).toBe(false);
   });
 });

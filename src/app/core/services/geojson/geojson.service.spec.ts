@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { GeoJSONService } from './geojson.service';
 import { DatabaseService } from '../database/database.service';
@@ -7,8 +8,8 @@ import { GeoJSONItem } from './geojson-item.model';
 
 describe('GeoJSONService', () => {
   let service: GeoJSONService;
-  let databaseService: jasmine.SpyObj<DatabaseService>;
-  let loggingService: jasmine.SpyObj<LoggingService>;
+  let databaseService: MockedObject<DatabaseService>;
+  let loggingService: MockedObject<LoggingService>;
 
   const mockGeoJSON: FeatureCollection = {
     type: 'FeatureCollection',
@@ -33,8 +34,15 @@ describe('GeoJSONService', () => {
   };
 
   beforeEach(() => {
-    const databaseServiceSpy = jasmine.createSpyObj('DatabaseService', ['get', 'set', 'remove']);
-    const loggingServiceSpy = jasmine.createSpyObj('LoggingService', ['debug', 'error']);
+    const databaseServiceSpy = {
+      get: vi.fn().mockName('DatabaseService.get'),
+      set: vi.fn().mockName('DatabaseService.set'),
+      remove: vi.fn().mockName('DatabaseService.remove'),
+    };
+    const loggingServiceSpy = {
+      debug: vi.fn().mockName('LoggingService.debug'),
+      error: vi.fn().mockName('LoggingService.error'),
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -44,13 +52,13 @@ describe('GeoJSONService', () => {
       ],
     });
 
-    databaseService = TestBed.inject(DatabaseService) as jasmine.SpyObj<DatabaseService>;
-    loggingService = TestBed.inject(LoggingService) as jasmine.SpyObj<LoggingService>;
+    databaseService = TestBed.inject(DatabaseService) as MockedObject<DatabaseService>;
+    loggingService = TestBed.inject(LoggingService) as MockedObject<LoggingService>;
 
     // Default spy returns
-    databaseService.get.and.returnValue(Promise.resolve([]));
-    databaseService.set.and.returnValue(Promise.resolve());
-    databaseService.remove.and.returnValue(Promise.resolve());
+    databaseService.get.mockResolvedValue([]);
+    databaseService.set.mockResolvedValue();
+    databaseService.remove.mockResolvedValue();
   });
 
   it('should be created', () => {
@@ -61,7 +69,7 @@ describe('GeoJSONService', () => {
   describe('init', () => {
     it('should load metadata from database on initialization', fakeAsync(async () => {
       const existingMetadata: GeoJSONItem[] = [mockMetadataItem];
-      databaseService.get.and.returnValue(Promise.resolve(existingMetadata));
+      databaseService.get.mockResolvedValue(existingMetadata);
 
       service = TestBed.inject(GeoJSONService);
       await service.init();
@@ -72,7 +80,7 @@ describe('GeoJSONService', () => {
     }));
 
     it('should initialize with empty metadata if none exists', fakeAsync(async () => {
-      databaseService.get.and.returnValue(Promise.resolve(null));
+      databaseService.get.mockResolvedValue(null);
 
       service = TestBed.inject(GeoJSONService);
       await service.init();
@@ -88,7 +96,7 @@ describe('GeoJSONService', () => {
       await service.init();
       tick(); // Complete initialization
       tick(); // Allow effect to run
-      databaseService.set.calls.reset();
+      databaseService.set.mockClear();
     }));
 
     it('should save geojson and update metadata', fakeAsync(() => {
@@ -119,9 +127,9 @@ describe('GeoJSONService', () => {
 
     it('should throw error if save fails', fakeAsync(() => {
       const error = new Error('Save failed');
-      databaseService.set.and.returnValue(Promise.reject(error));
+      databaseService.set.mockRejectedValue(error);
 
-      expectAsync(service.save(mockMetadataItem, mockGeoJSON)).toBeRejectedWith(error);
+      expect(service.save(mockMetadataItem, mockGeoJSON)).rejects.toEqual(error);
       tick();
 
       expect(loggingService.error).toHaveBeenCalled();
@@ -136,7 +144,7 @@ describe('GeoJSONService', () => {
     }));
 
     it('should retrieve geojson by id', fakeAsync(() => {
-      databaseService.get.and.returnValue(Promise.resolve(mockGeoJSON));
+      databaseService.get.mockResolvedValue(mockGeoJSON);
 
       service.get(mockMetadataItem.id).then((result) => {
         expect(result).toEqual(mockGeoJSON);
@@ -155,7 +163,7 @@ describe('GeoJSONService', () => {
       // Add an item first
       service.save(mockMetadataItem, mockGeoJSON);
       tick();
-      databaseService.set.calls.reset();
+      databaseService.set.mockClear();
     }));
 
     it('should remove geojson and update metadata', fakeAsync(() => {

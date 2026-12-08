@@ -1,3 +1,4 @@
+import type { Mock, MockedObject } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import {
   DeleteFileOptions,
@@ -37,7 +38,10 @@ class FakeFolders {
     // gi andre kall sjansen til å komme inn mellom readdir og mkdir, slik det skjer på telefonen
     await Promise.resolve();
     const parent = options.path === '' ? DATA_URI : options.path;
-    const entries: { path: string; type: FileInfo['type'] }[] = [
+    const entries: {
+      path: string;
+      type: FileInfo['type'];
+    }[] = [
       ...[...this.folders]
         .filter((f) => this.parentOf(f) === parent)
         .map((f) => ({ path: f, type: 'directory' as const })),
@@ -98,31 +102,35 @@ const createMeta = (id: string): AttachmentUploadEditModel => ({
 
 describe('FileAttachmentService', () => {
   let service: FileAttachmentService;
-  let logger: jasmine.SpyObj<LoggingService>;
+  let logger: MockedObject<LoggingService>;
   let fakeFolders: FakeFolders;
-  let readdirSpy: jasmine.Spy;
-  let mkdirSpy: jasmine.Spy;
-  let writeFileSpy: jasmine.Spy;
+  let readdirSpy: Mock;
+  let mkdirSpy: Mock;
+  let writeFileSpy: Mock;
 
   beforeEach(() => {
-    logger = jasmine.createSpyObj('LoggingService', ['debug', 'error', 'log']);
+    logger = {
+      debug: vi.fn().mockName('LoggingService.debug'),
+      error: vi.fn().mockName('LoggingService.error'),
+      log: vi.fn().mockName('LoggingService.log'),
+    };
     fakeFolders = new FakeFolders();
-    const filesystem = jasmine.createSpyObj<FilesystemPlugin>('Filesystem', [
-      'readdir',
-      'mkdir',
-      'getUri',
-      'writeFile',
-      'readFile',
-      'deleteFile',
-      'rmdir',
-    ]);
-    readdirSpy = filesystem.readdir.and.callFake(fakeFolders.readdir);
-    mkdirSpy = filesystem.mkdir.and.callFake(fakeFolders.mkdir);
-    filesystem.getUri.and.callFake(async ({ path }) => ({ uri: `${DATA_URI}/${path}` }));
-    writeFileSpy = filesystem.writeFile.and.callFake(fakeFolders.writeFile);
-    filesystem.readFile.and.callFake(fakeFolders.readFile);
-    filesystem.deleteFile.and.callFake(fakeFolders.deleteFile);
-    filesystem.rmdir.and.callFake(fakeFolders.rmdir);
+    const filesystem = {
+      readdir: vi.fn().mockName('Filesystem.readdir'),
+      mkdir: vi.fn().mockName('Filesystem.mkdir'),
+      getUri: vi.fn().mockName('Filesystem.getUri'),
+      writeFile: vi.fn().mockName('Filesystem.writeFile'),
+      readFile: vi.fn().mockName('Filesystem.readFile'),
+      deleteFile: vi.fn().mockName('Filesystem.deleteFile'),
+      rmdir: vi.fn().mockName('Filesystem.rmdir'),
+    };
+    readdirSpy = filesystem.readdir.mockImplementation(fakeFolders.readdir);
+    mkdirSpy = filesystem.mkdir.mockImplementation(fakeFolders.mkdir);
+    filesystem.getUri.mockImplementation(async ({ path }) => ({ uri: `${DATA_URI}/${path}` }));
+    writeFileSpy = filesystem.writeFile.mockImplementation(fakeFolders.writeFile);
+    filesystem.readFile.mockImplementation(fakeFolders.readFile);
+    filesystem.deleteFile.mockImplementation(fakeFolders.deleteFile);
+    filesystem.rmdir.mockImplementation(fakeFolders.rmdir);
 
     TestBed.configureTestingModule({
       providers: [
@@ -140,7 +148,7 @@ describe('FileAttachmentService', () => {
       firstValueFrom(service.saveAttachmentMeta$('reg-2', createMeta('b'))),
     ]);
 
-    const rootMkdirCalls = mkdirSpy.calls.allArgs().filter(([options]) => options.path === 'attachments');
+    const rootMkdirCalls = vi.mocked(mkdirSpy).mock.calls.filter(([options]) => options.path === 'attachments');
     expect(rootMkdirCalls.length).toBe(1);
     expect(writeFileSpy).toHaveBeenCalledTimes(2);
     expect(logger.error).not.toHaveBeenCalled();
@@ -153,7 +161,9 @@ describe('FileAttachmentService', () => {
       firstValueFrom(service.saveAttachmentMeta$('reg-1', createMeta('c'))),
     ]);
 
-    const registrationMkdirCalls = mkdirSpy.calls.allArgs().filter(([options]) => options.path === `${ROOT_URI}/reg-1`);
+    const registrationMkdirCalls = vi
+      .mocked(mkdirSpy)
+      .mock.calls.filter(([options]) => options.path === `${ROOT_URI}/reg-1`);
     expect(registrationMkdirCalls.length).toBe(1);
     expect(writeFileSpy).toHaveBeenCalledTimes(3);
     expect(logger.error).not.toHaveBeenCalled();
@@ -162,35 +172,38 @@ describe('FileAttachmentService', () => {
   it('treats folders that already exist as created, even if readdir did not list them', async () => {
     fakeFolders.folders.add(ROOT_URI);
     fakeFolders.folders.add(`${ROOT_URI}/reg-1`);
-    readdirSpy.and.resolveTo({ files: [] }); // f.eks. utdatert liste, eller mappa ble opprettet av noen andre
+    readdirSpy.mockResolvedValue({ files: [] }); // f.eks. utdatert liste, eller mappa ble opprettet av noen andre
 
-    await expectAsync(firstValueFrom(service.saveAttachmentMeta$('reg-1', createMeta('a')))).toBeResolved();
+    await expect(firstValueFrom(service.saveAttachmentMeta$('reg-1', createMeta('a')))).resolves.not.toThrow();
 
-    expect(writeFileSpy).toHaveBeenCalledOnceWith(jasmine.objectContaining({ path: `${ROOT_URI}/reg-1/a.json` }));
+    expect(writeFileSpy).toHaveBeenCalledTimes(1);
+
+    expect(writeFileSpy).toHaveBeenCalledWith(expect.objectContaining({ path: `${ROOT_URI}/reg-1/a.json` }));
     expect(logger.error).not.toHaveBeenCalled();
   });
 
   it('logs and rethrows other errors when creating the root folder, and tries again on the next call', async () => {
     const ioError = new Error("'mkdir' failed: unknown error");
-    mkdirSpy.and.rejectWith(ioError);
+    mkdirSpy.mockRejectedValue(ioError);
 
-    await expectAsync(firstValueFrom(service.saveAttachmentMeta$('reg-1', createMeta('a')))).toBeRejectedWith(ioError);
-    expect(logger.error).toHaveBeenCalledWith(ioError, jasmine.any(String), jasmine.any(String));
+    await expect(firstValueFrom(service.saveAttachmentMeta$('reg-1', createMeta('a')))).rejects.toEqual(ioError);
+    expect(logger.error).toHaveBeenCalledWith(ioError, expect.any(String), expect.any(String));
 
-    mkdirSpy.and.callFake(fakeFolders.mkdir);
-    await expectAsync(firstValueFrom(service.saveAttachmentMeta$('reg-1', createMeta('a')))).toBeResolved();
+    mkdirSpy.mockImplementation(fakeFolders.mkdir);
+    await expect(firstValueFrom(service.saveAttachmentMeta$('reg-1', createMeta('a')))).resolves.not.toThrow();
     expect(writeFileSpy).toHaveBeenCalledTimes(1);
   });
 
   it('logs other errors when creating the registration folder, and still returns the folder path', async () => {
     fakeFolders.folders.add(ROOT_URI);
     const ioError = new Error("'mkdir' failed: unknown error");
-    mkdirSpy.and.rejectWith(ioError);
+    mkdirSpy.mockRejectedValue(ioError);
 
     await firstValueFrom(service.saveAttachmentMeta$('reg-1', createMeta('a')));
 
-    expect(logger.error).toHaveBeenCalledWith(ioError, jasmine.any(String), jasmine.any(String));
-    expect(writeFileSpy).toHaveBeenCalledOnceWith(jasmine.objectContaining({ path: `${ROOT_URI}/reg-1/a.json` }));
+    expect(logger.error).toHaveBeenCalledWith(ioError, expect.any(String), expect.any(String));
+    expect(writeFileSpy).toHaveBeenCalledTimes(1);
+    expect(writeFileSpy).toHaveBeenCalledWith(expect.objectContaining({ path: `${ROOT_URI}/reg-1/a.json` }));
   });
 
   it('removes an attachment from the same filesystem it was saved to', async () => {
@@ -200,11 +213,11 @@ describe('FileAttachmentService', () => {
 
     const removed = await firstValueFrom(service.removeAttachment$('reg-1', 'a'));
 
-    expect(removed).toBeTrue();
-    expect(fakeFolders.files.has(`${ROOT_URI}/reg-1/a.json`)).toBeFalse();
-    expect(fakeFolders.files.has(`${ROOT_URI}/reg-1/a.jpg`)).toBeFalse();
-    expect(fakeFolders.files.has(`${ROOT_URI}/reg-1/b.json`)).toBeTrue();
-    expect(fakeFolders.folders.has(`${ROOT_URI}/reg-1`)).toBeTrue();
+    expect(removed).toBe(true);
+    expect(fakeFolders.files.has(`${ROOT_URI}/reg-1/a.json`)).toBe(false);
+    expect(fakeFolders.files.has(`${ROOT_URI}/reg-1/a.jpg`)).toBe(false);
+    expect(fakeFolders.files.has(`${ROOT_URI}/reg-1/b.json`)).toBe(true);
+    expect(fakeFolders.folders.has(`${ROOT_URI}/reg-1`)).toBe(true);
   });
 
   it('removes the registration folder when its last attachment is removed', async () => {
@@ -213,30 +226,32 @@ describe('FileAttachmentService', () => {
     await firstValueFrom(service.removeAttachment$('reg-1', 'a'));
 
     expect(fakeFolders.files.size).toBe(0);
-    expect(fakeFolders.folders.has(`${ROOT_URI}/reg-1`)).toBeFalse();
-    expect(fakeFolders.folders.has(ROOT_URI)).toBeTrue();
+    expect(fakeFolders.folders.has(`${ROOT_URI}/reg-1`)).toBe(false);
+    expect(fakeFolders.folders.has(ROOT_URI)).toBe(true);
   });
 
   it('creates the registration folder again when saving after its last attachment was removed', async () => {
     await firstValueFrom(service.saveAttachmentMeta$('reg-1', createMeta('a')));
     await firstValueFrom(service.removeAttachment$('reg-1', 'a'));
-    expect(fakeFolders.folders.has(`${ROOT_URI}/reg-1`)).toBeFalse();
+    expect(fakeFolders.folders.has(`${ROOT_URI}/reg-1`)).toBe(false);
 
     await firstValueFrom(service.saveAttachmentMeta$('reg-1', createMeta('b')));
 
-    const registrationMkdirCalls = mkdirSpy.calls.allArgs().filter(([options]) => options.path === `${ROOT_URI}/reg-1`);
+    const registrationMkdirCalls = vi
+      .mocked(mkdirSpy)
+      .mock.calls.filter(([options]) => options.path === `${ROOT_URI}/reg-1`);
     expect(registrationMkdirCalls.length).toBe(2);
-    expect(fakeFolders.folders.has(`${ROOT_URI}/reg-1`)).toBeTrue();
-    expect(fakeFolders.files.has(`${ROOT_URI}/reg-1/b.json`)).toBeTrue();
+    expect(fakeFolders.folders.has(`${ROOT_URI}/reg-1`)).toBe(true);
+    expect(fakeFolders.files.has(`${ROOT_URI}/reg-1/b.json`)).toBe(true);
   });
 
   it('returns false instead of throwing when the root folder cannot be read during removal', async () => {
     const ioError = new Error("'mkdir' failed: unknown error");
-    mkdirSpy.and.rejectWith(ioError);
+    mkdirSpy.mockRejectedValue(ioError);
 
     const removed = await firstValueFrom(service.removeAttachment$('reg-1', 'a'));
 
-    expect(removed).toBeFalse();
-    expect(logger.error).toHaveBeenCalledWith(ioError, jasmine.any(String), jasmine.any(String));
+    expect(removed).toBe(false);
+    expect(logger.error).toHaveBeenCalledWith(ioError, expect.any(String), expect.any(String));
   });
 });

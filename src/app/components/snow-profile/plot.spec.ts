@@ -780,7 +780,13 @@ describe('createLayerLabels', () => {
 // ── createCompressionTestPlots ───────────────────────────
 
 describe('createCompressionTestPlots', () => {
-  const mockFormatter = (test: CompressionTestEditModel, opts: { includeDepth: boolean; includeFracture: boolean }) => {
+  const mockFormatter = (
+    test: CompressionTestEditModel,
+    opts: {
+      includeDepth: boolean;
+      includeFracture: boolean;
+    }
+  ) => {
     let s = 'CT';
     if (opts.includeDepth && test.FractureDepth) s += `@${(test.FractureDepth * 100).toFixed(0)}cm`;
     if (opts.includeFracture) s += '(frac)';

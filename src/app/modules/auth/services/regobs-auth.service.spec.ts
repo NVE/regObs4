@@ -129,9 +129,9 @@ describe('RegobsAuthService', () => {
   it('token age check should work', () => {
     const nowInSeconds = Date.now() / 1000;
     const tokenIssuedAt = nowInSeconds - 300; //5 minutes ago
-    expect(service.isTokenOlderThan(tokenIssuedAt, 0)).toBeTrue();
-    expect(service.isTokenOlderThan(tokenIssuedAt, 60)).toBeTrue();
-    expect(service.isTokenOlderThan(tokenIssuedAt, 600)).toBeFalse();
+    expect(service.isTokenOlderThan(tokenIssuedAt, 0)).toBe(true);
+    expect(service.isTokenOlderThan(tokenIssuedAt, 60)).toBe(true);
+    expect(service.isTokenOlderThan(tokenIssuedAt, 600)).toBe(false);
   });
 
   it('auth service has token on startup', async () => {
@@ -146,7 +146,7 @@ describe('RegobsAuthService', () => {
 
   it('http response 401 during tokenRefresh resets token', fakeAsync(async () => {
     // Returner testconfig for get authService.configuration
-    spyOnProperty(authService, 'configuration', 'get').and.callFake(
+    vi.spyOn(authService, 'configuration', 'get').mockImplementation(
       async () =>
         new AuthorizationServiceConfiguration({
           authorization_endpoint: '',
@@ -165,7 +165,7 @@ describe('RegobsAuthService', () => {
     httpTesting.expectOne('/token').flush({}, { status: 401, statusText: 'Unauthorized' });
 
     // Vent på refreshToken
-    await expectAsync(refreshTokenPromise).toBeRejected();
+    await expect(refreshTokenPromise).rejects.toThrow();
 
     // Sjekk at alle relevante token-håndterings-ting er nullstilt
     expect(await storage.getItem(TOKEN_RESPONSE_KEY)).toBe(undefined);
@@ -176,7 +176,7 @@ describe('RegobsAuthService', () => {
   }));
 
   it('myPageData$ fortsetter etter en feilet henting og logger feilen som info', fakeAsync(() => {
-    const logSpy = spyOn(TestBed.inject(LoggingService), 'log');
+    const logSpy = vi.spyOn(TestBed.inject(LoggingService), 'log').mockReturnValue(undefined);
     const values: unknown[] = [];
     const subscription = service.myPageData$.subscribe((myPageData) => values.push(myPageData));
     const isMyPageRequest = (req: { url: string }) => req.url.endsWith('/Account/Mypage');
@@ -189,9 +189,9 @@ describe('RegobsAuthService', () => {
     expect(values).toEqual([undefined]);
     expect(logSpy).toHaveBeenCalledWith(
       'Could not fetch my page data',
-      jasmine.any(HttpErrorResponse),
+      expect.any(HttpErrorResponse),
       LogLevel.Info,
-      jasmine.any(String)
+      expect.any(String)
     );
 
     // Strømmen lever fortsatt, så en ny henting gir data
@@ -200,7 +200,7 @@ describe('RegobsAuthService', () => {
     httpTesting.expectOne(isMyPageRequest).flush({ ObserverId: 1234 });
     flush();
 
-    expect(values).toEqual([undefined, jasmine.objectContaining({ ObserverId: 1234 })]);
+    expect(values).toEqual([undefined, expect.objectContaining({ ObserverId: 1234 })]);
     subscription.unsubscribe();
   }));
 
@@ -214,7 +214,7 @@ describe('RegobsAuthService', () => {
       req.error(new ProgressEvent('network error!'));
     }
 
-    await expectAsync(refreshTokenPromise).toBeRejected();
+    await expect(refreshTokenPromise).rejects.toThrow();
 
     // Sjekk at innlogging fortsatt er gyldig
     expect(await storage.getItem(TOKEN_RESPONSE_KEY)).toBeDefined();
@@ -254,7 +254,7 @@ describe('RegobsAuthService token refresh on startup', () => {
   });
 
   it('logs out and logs a warning when refresh fails with HTTP 400 (expired grant)', fakeAsync(async () => {
-    spyOnProperty(authService, 'configuration', 'get').and.callFake(
+    vi.spyOn(authService, 'configuration', 'get').mockImplementation(
       async () =>
         new AuthorizationServiceConfiguration({
           authorization_endpoint: '',
@@ -262,8 +262,8 @@ describe('RegobsAuthService token refresh on startup', () => {
           revocation_endpoint: '',
         })
     );
-    const logSpy = spyOn(logger, 'log');
-    const errorSpy = spyOn(logger, 'error');
+    const logSpy = vi.spyOn(logger, 'log').mockReturnValue(undefined);
+    const errorSpy = vi.spyOn(logger, 'error').mockReturnValue(undefined);
 
     // Vi kommer på nett, og appen prøver å fornye det gamle tokenet
     connected$.next(true);
@@ -279,10 +279,10 @@ describe('RegobsAuthService token refresh on startup', () => {
     flush();
 
     expect(logSpy).toHaveBeenCalledWith(
-      jasmine.any(String),
-      jasmine.any(HttpErrorResponse),
+      expect.any(String),
+      expect.any(HttpErrorResponse),
       LogLevel.Warning,
-      jasmine.any(String)
+      expect.any(String)
     );
     expect(errorSpy).not.toHaveBeenCalled();
 

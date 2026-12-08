@@ -1,12 +1,13 @@
+import type { Mock } from 'vitest';
 import { ConsoleLoggingService } from './console-logging.service';
 
 describe('ConsoleLoggingService', () => {
   let service: ConsoleLoggingService;
-  let consoleErrorSpy: jasmine.Spy;
+  let consoleErrorSpy: Mock;
 
   beforeEach(() => {
     service = new ConsoleLoggingService();
-    consoleErrorSpy = spyOn(console, 'error');
+    consoleErrorSpy = vi.spyOn(console, 'error').mockReturnValue(undefined);
   });
 
   it('writes an unhandled error to the console once', () => {
@@ -14,7 +15,7 @@ describe('ConsoleLoggingService', () => {
 
     service.unhandledError(error, 'TEST_TAG', 'Unhandled');
 
-    expect(consoleErrorSpy.calls.allArgs().filter(([arg]) => arg === error).length).toBe(1);
+    expect(vi.mocked(consoleErrorSpy).mock.calls.filter(([arg]) => arg === error).length).toBe(1);
   });
 
   // AppErrorHandler kaster ikke feilen videre, så verdien vises ingen andre steder.

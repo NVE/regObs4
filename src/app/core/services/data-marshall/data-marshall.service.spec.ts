@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Platform } from '@ionic/angular';
@@ -14,14 +15,18 @@ import { DataMarshallService } from './data-marshall.service';
 describe('DataMarshallService.backgroundFetchUpdate', () => {
   let service: DataMarshallService;
   let loggingService: LoggingService;
-  let warningService: jasmine.SpyObj<WarningService>;
-  let tripLoggerService: jasmine.SpyObj<TripLoggerService>;
+  let warningService: MockedObject<WarningService>;
+  let tripLoggerService: MockedObject<TripLoggerService>;
 
   beforeEach(() => {
-    warningService = jasmine.createSpyObj<WarningService>('WarningService', ['updateWarnings']);
-    warningService.updateWarnings.and.resolveTo();
-    tripLoggerService = jasmine.createSpyObj<TripLoggerService>('TripLoggerService', ['cleanupOldLegacyTrip']);
-    tripLoggerService.cleanupOldLegacyTrip.and.resolveTo(undefined);
+    warningService = {
+      updateWarnings: vi.fn().mockName('WarningService.updateWarnings'),
+    };
+    warningService.updateWarnings.mockResolvedValue();
+    tripLoggerService = {
+      cleanupOldLegacyTrip: vi.fn().mockName('TripLoggerService.cleanupOldLegacyTrip'),
+    };
+    tripLoggerService.cleanupOldLegacyTrip.mockResolvedValue(undefined);
 
     TestBed.configureTestingModule({
       providers: [
@@ -48,11 +53,11 @@ describe('DataMarshallService.backgroundFetchUpdate', () => {
 
   it('logs errors instead of rejecting', async () => {
     const error = new Error('Database failure');
-    tripLoggerService.cleanupOldLegacyTrip.and.rejectWith(error);
-    const errorSpy = spyOn(loggingService, 'error');
+    tripLoggerService.cleanupOldLegacyTrip.mockRejectedValue(error);
+    const errorSpy = vi.spyOn(loggingService, 'error').mockReturnValue(undefined);
 
-    await expectAsync(service.backgroundFetchUpdate()).toBeResolved();
-    expect(errorSpy).toHaveBeenCalledWith(error, 'DataMarshallService', jasmine.any(String));
+    await expect(service.backgroundFetchUpdate()).resolves.not.toThrow();
+    expect(errorSpy).toHaveBeenCalledWith(error, 'DataMarshallService', expect.any(String));
   });
 });
 
@@ -81,7 +86,7 @@ describe('DataMarshallService Sentry-bruker', () => {
   });
 
   it('setter observatør-ID-en som bruker ved innlogging og fjerner den ved utlogging', () => {
-    const setUserSpy = spyOn(loggingService, 'setUser');
+    const setUserSpy = vi.spyOn(loggingService, 'setUser').mockReturnValue(undefined);
     service.init();
 
     // Innlogget: Min side-data med observatør-ID

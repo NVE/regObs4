@@ -97,12 +97,12 @@ describe('getHttpErrorResponseMessageAndCode', () => {
 
 describe('isNoResponseError', () => {
   it('er sann for HTTP-status 0', () => {
-    expect(isNoResponseError(new HttpErrorResponse({ status: 0 }))).toBeTrue();
+    expect(isNoResponseError(new HttpErrorResponse({ status: 0 }))).toBe(true);
   });
 
   it('er usann for andre HTTP-statuser og andre feil', () => {
-    expect(isNoResponseError(new HttpErrorResponse({ status: HttpStatusCode.InternalServerError }))).toBeFalse();
-    expect(isNoResponseError(new Error('feil'))).toBeFalse();
-    expect(isNoResponseError(undefined)).toBeFalse();
+    expect(isNoResponseError(new HttpErrorResponse({ status: HttpStatusCode.InternalServerError }))).toBe(false);
+    expect(isNoResponseError(new Error('feil'))).toBe(false);
+    expect(isNoResponseError(undefined)).toBe(false);
   });
 });

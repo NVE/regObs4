@@ -34,12 +34,12 @@ describe('AppErrorHandler med Sentry', () => {
   });
 
   beforeEach(() => {
-    spyOn(console, 'error'); // Hold testutskriften ren
+    vi.spyOn(console, 'error').mockReturnValue(undefined); // Hold testutskriften ren
     droppedReasons = [];
     sentEvents = initSentryWithFakeTransport();
     const client = Sentry.getClient();
     const recordDroppedEvent = client.recordDroppedEvent.bind(client);
-    spyOn(client, 'recordDroppedEvent').and.callFake((reason, category, event) => {
+    vi.spyOn(client, 'recordDroppedEvent').mockImplementation((reason, category, event) => {
       droppedReasons.push(reason);
       recordDroppedEvent(reason, category, event);
     });
@@ -51,7 +51,12 @@ describe('AppErrorHandler med Sentry', () => {
       providers: [
         { provide: ErrorHandler, useClass: AppErrorHandler },
         { provide: LoggingService, useClass: SentryService },
-        { provide: FileLoggingService, useValue: jasmine.createSpyObj('FileLoggingService', ['log']) },
+        {
+          provide: FileLoggingService,
+          useValue: {
+            log: vi.fn().mockName('FileLoggingService.log'),
+          },
+        },
       ],
     });
   });
@@ -86,14 +91,14 @@ describe('AppErrorHandler med Sentry', () => {
     await waitForTimers();
 
     expect(sentEvents[0].exception.values[0].mechanism).toEqual(
-      jasmine.objectContaining({ handled: false, type: 'auto.function.angular.error_handler' })
+      expect.objectContaining({ handled: false, type: 'auto.function.angular.error_handler' })
     );
   });
 
   it('skriver en feil kastet i en Angular-handler til konsollen, siden den ikke kastes videre', async () => {
     // SentryService skriver med consoleSandbox, som går forbi en spion på console.error når Sentry er startet
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const sentryConsoleErrorSpy = spyOn<any>(SentryService.prototype, 'consoleError');
+    const sentryConsoleErrorSpy = vi.spyOn<any>(SentryService.prototype, 'consoleError').mockReturnValue(undefined);
     const error = new Error('feil i klikk');
     clickThrowingButton(error);
     await waitForTimers();
@@ -106,7 +111,7 @@ describe('AppErrorHandler med Sentry', () => {
     await waitForTimers();
 
     expect(sentEvents.length).toBe(1);
-    expect(sentEvents[0].exception.values[0].mechanism.handled).toBeTrue();
+    expect(sentEvents[0].exception.values[0].mechanism.handled).toBe(true);
   });
 
   // Ingen ekte throw her: Sentry kobler seg på window.onerror én gang per side og kaller Jasmines handler
@@ -137,14 +142,14 @@ describe('AppErrorHandler med Sentry', () => {
     expect(sentEvents[0].exception.values[0].value).toBe('avvist promise');
     // Viser at det er Sentrys onunhandledrejection-handler som fanget den, ikke onerror.
     expect(sentEvents[0].exception.values[0].mechanism).toEqual(
-      jasmine.objectContaining({ type: 'auto.browser.global_handlers.onunhandledrejection', handled: false })
+      expect.objectContaining({ type: 'auto.browser.global_handlers.onunhandledrejection', handled: false })
     );
   });
 });
 
 describe('AppErrorHandler i utvikling', () => {
   it('skriver en feil kastet i en Angular-handler til konsollen bare én gang', () => {
-    const consoleErrorSpy = spyOn(console, 'error');
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockReturnValue(undefined);
     TestBed.configureTestingModule({
       rethrowApplicationErrors: false,
       providers: [
@@ -159,6 +164,6 @@ describe('AppErrorHandler i utvikling', () => {
     fixture.detectChanges();
     (fixture.nativeElement as HTMLElement).querySelector('button').click();
 
-    expect(consoleErrorSpy.calls.allArgs().filter(([arg]) => arg === error).length).toBe(1);
+    expect(vi.mocked(consoleErrorSpy).mock.calls.filter(([arg]) => arg === error).length).toBe(1);
   });
 });

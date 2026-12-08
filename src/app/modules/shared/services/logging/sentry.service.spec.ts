@@ -1,3 +1,4 @@
+import type { Mock, MockedObject } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SentryService } from './sentry.service';
@@ -13,14 +14,16 @@ import { initSentryWithFakeTransport } from 'src/testing/sentry-test-transport';
 
 describe('SentryService', () => {
   let service: SentryService;
-  let fileLoggingService: jasmine.SpyObj<FileLoggingService>;
-  let addBreadcrumbSpy: jasmine.Spy;
-  let captureMessageSpy: jasmine.Spy;
-  let captureExceptionSpy: jasmine.Spy;
-  let consoleErrorSpy: jasmine.Spy;
+  let fileLoggingService: MockedObject<FileLoggingService>;
+  let addBreadcrumbSpy: Mock;
+  let captureMessageSpy: Mock;
+  let captureExceptionSpy: Mock;
+  let consoleErrorSpy: Mock;
 
   beforeEach(() => {
-    fileLoggingService = jasmine.createSpyObj('FileLoggingService', ['log']);
+    fileLoggingService = {
+      log: vi.fn().mockName('FileLoggingService.log'),
+    };
 
     TestBed.configureTestingModule({
       providers: [SentryService, { provide: FileLoggingService, useValue: fileLoggingService }],
@@ -30,13 +33,13 @@ describe('SentryService', () => {
 
     // Spy on the protected Sentry wrapper methods
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    addBreadcrumbSpy = spyOn<any>(service, 'sentryAddBreadcrumb');
+    addBreadcrumbSpy = vi.spyOn<any>(service, 'sentryAddBreadcrumb').mockReturnValue(undefined);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    captureMessageSpy = spyOn<any>(service, 'sentryCaptureMessage');
+    captureMessageSpy = vi.spyOn<any>(service, 'sentryCaptureMessage').mockReturnValue(undefined);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    captureExceptionSpy = spyOn<any>(service, 'sentryCaptureException');
+    captureExceptionSpy = vi.spyOn<any>(service, 'sentryCaptureException').mockReturnValue(undefined);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    consoleErrorSpy = spyOn<any>(service, 'consoleError');
+    consoleErrorSpy = vi.spyOn<any>(service, 'consoleError').mockReturnValue(undefined);
   });
 
   it('should be created', () => {
@@ -55,10 +58,10 @@ describe('SentryService', () => {
       service.log('Test error', httpError, LogLevel.Error, 'TEST_TAG');
 
       expect(captureMessageSpy).toHaveBeenCalledWith(
-        jasmine.any(String),
-        jasmine.objectContaining({
+        expect.any(String),
+        expect.objectContaining({
           level: 'error',
-          extra: jasmine.objectContaining({
+          extra: expect.objectContaining({
             status: 404,
             statusText: 'Not Found',
             url: '/api/test',
@@ -78,10 +81,10 @@ describe('SentryService', () => {
       service.log('Server issue', httpError, LogLevel.Warning, 'TEST_TAG');
 
       expect(captureMessageSpy).toHaveBeenCalledWith(
-        jasmine.any(String),
-        jasmine.objectContaining({
+        expect.any(String),
+        expect.objectContaining({
           level: 'warning',
-          extra: jasmine.objectContaining({
+          extra: expect.objectContaining({
             status: 500,
             statusText: 'Server Error',
             url: '/api/data',
@@ -103,9 +106,9 @@ describe('SentryService', () => {
 
       expect(captureExceptionSpy).toHaveBeenCalledWith(
         innerError,
-        jasmine.objectContaining({
+        expect.objectContaining({
           level: 'error',
-          extra: jasmine.objectContaining({
+          extra: expect.objectContaining({
             status: 500,
             statusText: 'Internal Server Error',
             url: '/api/crash',
@@ -130,9 +133,9 @@ describe('SentryService', () => {
 
       expect(captureMessageSpy).toHaveBeenCalledWith(
         'Http failure response for https://api.regobs.no/v6/Search: 0 Unknown Error',
-        jasmine.objectContaining({
+        expect.objectContaining({
           level: 'error',
-          extra: jasmine.objectContaining({ status: 0, url: 'https://api.regobs.no/v6/Search' }),
+          extra: expect.objectContaining({ status: 0, url: 'https://api.regobs.no/v6/Search' }),
         })
       );
     });
@@ -142,7 +145,7 @@ describe('SentryService', () => {
 
       expect(captureExceptionSpy).toHaveBeenCalledWith(
         'Http failure response for https://api.regobs.no/v6/Search: 0 Unknown Error',
-        jasmine.objectContaining({ mechanism: jasmine.objectContaining({ handled: false }) })
+        expect.objectContaining({ mechanism: expect.objectContaining({ handled: false }) })
       );
     });
 
@@ -157,7 +160,7 @@ describe('SentryService', () => {
 
       expect(captureMessageSpy).toHaveBeenCalledWith(
         'Http failure response for https://api.regobs.no/v6/Search: 503 Service Unavailable',
-        jasmine.objectContaining({ level: 'error', extra: jasmine.objectContaining({ status: 503 }) })
+        expect.objectContaining({ level: 'error', extra: expect.objectContaining({ status: 503 }) })
       );
     });
 
@@ -198,7 +201,7 @@ describe('SentryService', () => {
 
         expect(captureExceptionSpy).toHaveBeenCalledWith(
           thrown,
-          jasmine.objectContaining({ mechanism: jasmine.objectContaining({ handled: false }) })
+          expect.objectContaining({ mechanism: expect.objectContaining({ handled: false }) })
         );
       });
     });
@@ -223,7 +226,7 @@ describe('SentryService', () => {
       service.log('Test message', null, LogLevel.Error, 'TEST_TAG');
 
       expect(addBreadcrumbSpy).toHaveBeenCalledWith(
-        jasmine.objectContaining({
+        expect.objectContaining({
           category: 'TEST_TAG',
           message: 'Test message',
           level: 'error',
@@ -237,7 +240,7 @@ describe('SentryService', () => {
       service.log('User action', null, LogLevel.Info, 'TEST_TAG', params);
 
       expect(addBreadcrumbSpy).toHaveBeenCalledWith(
-        jasmine.objectContaining({
+        expect.objectContaining({
           category: 'TEST_TAG',
           message: 'User action',
           level: 'info',
@@ -275,15 +278,15 @@ describe('SentryService', () => {
     beforeEach(() => {
       sentEvents = [];
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      spyOn<any>(service, 'sentryInit').and.callFake((options: SentryCapacitor.CapacitorOptions) => {
+      vi.spyOn<any>(service, 'sentryInit').mockImplementation((options: SentryCapacitor.CapacitorOptions) => {
         sentEvents = initSentryWithFakeTransport(options, (fakeOptions) =>
           SentryCapacitor.init(fakeOptions, Sentry.init)
         );
       });
-      addBreadcrumbSpy.and.callThrough();
-      captureMessageSpy.and.callThrough();
-      captureExceptionSpy.and.callThrough();
-      consoleErrorSpy.and.callThrough();
+      addBreadcrumbSpy;
+      captureMessageSpy;
+      captureExceptionSpy;
+      consoleErrorSpy;
     });
 
     afterEach(async () => {
@@ -308,7 +311,7 @@ describe('SentryService', () => {
     });
 
     it('sends events with the app release on native platforms', async () => {
-      spyOn(Capacitor, 'getPlatform').and.returnValue('android');
+      vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
       service.configureLogging(AppMode.Prod);
 
       const event = await captureTestEvent();
@@ -382,12 +385,12 @@ describe('SentryService', () => {
       expect(sentEvents.length).toBe(1);
       const event = sentEvents[0];
       expect(event.level).toBe('error');
-      expect(event.extra).toEqual(jasmine.objectContaining({ status: 503, url: 'https://api.regobs.no/v6/Search' }));
+      expect(event.extra).toEqual(expect.objectContaining({ status: 503, url: 'https://api.regobs.no/v6/Search' }));
       expect(event.exception.values[0].value).toBe(
         'Http failure response for https://api.regobs.no/v6/Search: 503 Service Unavailable'
       );
       expect(event.exception.values[0].mechanism).toEqual(
-        jasmine.objectContaining({ handled: false, type: 'auto.function.angular.error_handler' })
+        expect.objectContaining({ handled: false, type: 'auto.function.angular.error_handler' })
       );
     });
 
@@ -405,7 +408,7 @@ describe('SentryService', () => {
       const ignoredCategories = ['sentry.event', 'xhr', 'fetch'];
       const breadcrumbs = (nextEvent.breadcrumbs ?? []).filter((b) => !ignoredCategories.includes(b.category ?? ''));
       expect(breadcrumbs).toEqual([
-        jasmine.objectContaining({ category: 'UnhandledException', message: 'Unhandled exception occurred in app.' }),
+        expect.objectContaining({ category: 'UnhandledException', message: 'Unhandled exception occurred in app.' }),
       ]);
     });
   });

@@ -12,13 +12,16 @@ describe('UserSettingService', () => {
 
   beforeEach(() => {
     db = { photographer: 'Hestejente3000' };
-    saveSpy.calls.reset();
+    saveSpy.mockClear();
   });
 
-  const saveSpy = jasmine.createSpy('saveUserSettingsToDb').and.callFake((us) => {
-    db = { ...us };
-    return of(db);
-  });
+  const saveSpy = vi
+    .fn()
+    .mockName('saveUserSettingsToDb')
+    .mockImplementation((us) => {
+      db = { ...us };
+      return of(db);
+    });
 
   @Injectable()
   class UserSettingServiceWithoutExternalDeps extends UserSettingService {
@@ -27,7 +30,10 @@ describe('UserSettingService', () => {
       return of(db as unknown as UserSetting).pipe(delay(1000));
     }
 
-    protected override parseUrlParameters(): { geoHazards: GeoHazard[] | null; daysBack: number | null } {
+    protected override parseUrlParameters(): {
+      geoHazards: GeoHazard[] | null;
+      daysBack: number | null;
+    } {
       return { geoHazards: null, daysBack: null };
     }
 
@@ -75,7 +81,7 @@ describe('UserSettingService', () => {
 
     // Sjekk at public usersettings også stemmer
     const userSettings = firstValueFrom(service.userSetting$);
-    expectAsync(userSettings).toBeResolvedTo({
+    expect(userSettings).resolves.toEqual({
       photographer: 'Hestejente3000',
       copyright: 'Kantkorn48',
     } as unknown as UserSetting);

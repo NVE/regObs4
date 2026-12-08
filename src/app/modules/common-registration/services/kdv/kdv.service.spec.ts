@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -14,15 +15,20 @@ import version from 'src/environments/version.json';
 
 describe('KdvService.update()', () => {
   let service: KdvService;
-  let kdvElementsSpy: jasmine.SpyObj<KdvElementsService>;
-  let databaseSpy: jasmine.SpyObj<DatabaseService>;
+  let kdvElementsSpy: MockedObject<KdvElementsService>;
+  let databaseSpy: MockedObject<DatabaseService>;
 
   beforeEach(() => {
-    kdvElementsSpy = jasmine.createSpyObj<KdvElementsService>('KdvElementsService', ['KdvElementsGetKdvs']);
-    databaseSpy = jasmine.createSpyObj<DatabaseService>('DatabaseService', ['get', 'set']);
+    kdvElementsSpy = {
+      KdvElementsGetKdvs: vi.fn().mockName('KdvElementsService.KdvElementsGetKdvs'),
+    };
+    databaseSpy = {
+      get: vi.fn().mockName('DatabaseService.get'),
+      set: vi.fn().mockName('DatabaseService.set'),
+    };
 
-    databaseSpy.set.and.returnValue(Promise.resolve());
-    databaseSpy.get.and.returnValue(Promise.resolve(null));
+    databaseSpy.set.mockResolvedValue();
+    databaseSpy.get.mockResolvedValue(null);
 
     TestBed.configureTestingModule({
       providers: [
@@ -42,7 +48,7 @@ describe('KdvService.update()', () => {
   });
 
   it('setter isUpdating$ tilbake til false når API-kallet lykkes', fakeAsync(() => {
-    kdvElementsSpy.KdvElementsGetKdvs.and.returnValue(of({ KdvRepositories: {}, ViewRepositories: {} }));
+    kdvElementsSpy.KdvElementsGetKdvs.mockReturnValue(of({ KdvRepositories: {}, ViewRepositories: {} }));
 
     const values: boolean[] = [];
     service.isUpdating$.subscribe((v) => values.push(v));
@@ -51,12 +57,12 @@ describe('KdvService.update()', () => {
     service.update().subscribe((v) => (result = v));
     flushMicrotasks();
 
-    expect(result).toBeTrue();
+    expect(result).toBe(true);
     expect(values).toEqual([false, true, false]);
   }));
 
   it('setter isUpdating$ tilbake til false når API-kallet feiler', fakeAsync(() => {
-    kdvElementsSpy.KdvElementsGetKdvs.and.returnValue(
+    kdvElementsSpy.KdvElementsGetKdvs.mockReturnValue(
       new Observable((subscriber) => subscriber.error(new Error('Network error')))
     );
 
@@ -67,15 +73,15 @@ describe('KdvService.update()', () => {
     service.update().subscribe((v) => (result = v));
     flushMicrotasks();
 
-    expect(result).toBeFalse();
+    expect(result).toBe(false);
     expect(values).toEqual([false, true, false]);
   }));
 });
 
 describe('KdvService cache invalidation on app version change', () => {
   let service: KdvService;
-  let kdvElementsSpy: jasmine.SpyObj<KdvElementsService>;
-  let databaseSpy: jasmine.SpyObj<DatabaseService>;
+  let kdvElementsSpy: MockedObject<KdvElementsService>;
+  let databaseSpy: MockedObject<DatabaseService>;
   let httpTesting: HttpTestingController;
 
   const freshApiData: KdvElementsResponseDto = {
@@ -99,9 +105,14 @@ describe('KdvService cache invalidation on app version change', () => {
   };
 
   beforeEach(() => {
-    kdvElementsSpy = jasmine.createSpyObj<KdvElementsService>('KdvElementsService', ['KdvElementsGetKdvs']);
-    databaseSpy = jasmine.createSpyObj<DatabaseService>('DatabaseService', ['get', 'set']);
-    databaseSpy.set.and.returnValue(Promise.resolve());
+    kdvElementsSpy = {
+      KdvElementsGetKdvs: vi.fn().mockName('KdvElementsService.KdvElementsGetKdvs'),
+    };
+    databaseSpy = {
+      get: vi.fn().mockName('DatabaseService.get'),
+      set: vi.fn().mockName('DatabaseService.set'),
+    };
+    databaseSpy.set.mockResolvedValue();
 
     TestBed.configureTestingModule({
       providers: [
@@ -126,8 +137,8 @@ describe('KdvService cache invalidation on app version change', () => {
   });
 
   it('henter data fra API når cachet data har gammel appVersion', fakeAsync(() => {
-    databaseSpy.get.and.returnValue(Promise.resolve(oldCachedData));
-    kdvElementsSpy.KdvElementsGetKdvs.and.returnValue(of(freshApiData));
+    databaseSpy.get.mockResolvedValue(oldCachedData);
+    kdvElementsSpy.KdvElementsGetKdvs.mockReturnValue(of(freshApiData));
 
     service = TestBed.inject(KdvService);
 
@@ -140,8 +151,8 @@ describe('KdvService cache invalidation on app version change', () => {
   }));
 
   it('bruker fallback assets når cachet data har gammel appVersion og API feiler', fakeAsync(() => {
-    databaseSpy.get.and.returnValue(Promise.resolve(oldCachedData));
-    kdvElementsSpy.KdvElementsGetKdvs.and.returnValue(NEVER); // API will timeout
+    databaseSpy.get.mockResolvedValue(oldCachedData);
+    kdvElementsSpy.KdvElementsGetKdvs.mockReturnValue(NEVER); // API will timeout
 
     service = TestBed.inject(KdvService);
 
@@ -163,7 +174,7 @@ describe('KdvService cache invalidation on app version change', () => {
       ...oldCachedData,
       appVersion: version.version, // current version
     };
-    databaseSpy.get.and.returnValue(Promise.resolve(validCachedData));
+    databaseSpy.get.mockResolvedValue(validCachedData);
 
     service = TestBed.inject(KdvService);
 
@@ -182,8 +193,8 @@ describe('KdvService cache invalidation on app version change', () => {
       // no appVersion field
       data: oldCachedData.data,
     };
-    databaseSpy.get.and.returnValue(Promise.resolve(legacyCachedData));
-    kdvElementsSpy.KdvElementsGetKdvs.and.returnValue(of(freshApiData));
+    databaseSpy.get.mockResolvedValue(legacyCachedData);
+    kdvElementsSpy.KdvElementsGetKdvs.mockReturnValue(of(freshApiData));
 
     service = TestBed.inject(KdvService);
 

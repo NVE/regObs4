@@ -1,15 +1,21 @@
+import type { MockedObject } from 'vitest';
 import { showKeyboardAccessoryBar } from './keyboard-utils';
 
 describe('showKeyboardAccessoryBar', () => {
-  let keyboard: jasmine.SpyObj<{ setAccessoryBarVisible: (options: { isVisible: boolean }) => Promise<void> }>;
+  let keyboard: MockedObject<{
+    setAccessoryBarVisible: (options: { isVisible: boolean }) => Promise<void>;
+  }>;
 
   beforeEach(() => {
-    keyboard = jasmine.createSpyObj('Keyboard', { setAccessoryBarVisible: Promise.resolve() });
+    keyboard = {
+      setAccessoryBarVisible: vi.fn().mockName('Keyboard.setAccessoryBarVisible').mockReturnValue(Promise.resolve()),
+    };
   });
 
   it('viser tilbehørslinja på native iOS', async () => {
     await showKeyboardAccessoryBar('ios', keyboard);
-    expect(keyboard.setAccessoryBarVisible).toHaveBeenCalledOnceWith({ isVisible: true });
+    expect(keyboard.setAccessoryBarVisible).toHaveBeenCalledTimes(1);
+    expect(keyboard.setAccessoryBarVisible).toHaveBeenCalledWith({ isVisible: true });
   });
 
   it('kaller ikke Keyboard-pluginen på web', async () => {
