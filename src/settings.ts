@@ -107,7 +107,7 @@ export const settings: ISettings = {
           nb: `${snowBaseUrlNb}/varsel/{regionName}/{day}?utm_source=regobs&utm_medium=app&utm_campaign=avalanche`,
           en: `${snowBaseUrlEn}/warning/{regionName}/{day}?utm_source=regobs&utm_medium=app&utm_campaign=avalanche`,
         },
-        featureName: 'omradeID',
+        featureName: 'id',
       },
       Soil: {
         apiUrl: 'https://api01.nve.no/hydrology/forecast/landslide/v1.0.6/api',
