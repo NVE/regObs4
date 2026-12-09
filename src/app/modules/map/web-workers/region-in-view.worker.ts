@@ -9,18 +9,18 @@ import regions from './../../../../assets/json/regions-simple-polygons.json';
 import { IRegionInViewOutput, IRegionInViewInput } from './region-in-view-models';
 import type { BBox, Feature, FeatureCollection, Geometry, GeometryCollection, MultiPolygon, Polygon } from 'geojson';
 
-// Relativ til workerens URL, som ligger i samme mappe som index.html
+// Relative to the worker's URL, which sits next to index.html
 const AVALANCHE_REGION_POLYGONS_URL = 'assets/json/avalanche-region-polygons.geojson';
 
 export class RegionInViewWorker implements DoWork<IRegionInViewInput, IRegionInViewOutput> {
   private avalancheRegions: Promise<FeatureCollection> | undefined;
 
-  /** Henter snøskredpolygonene første gang de trengs. Feiler hentingen, prøver neste kartutsnitt igjen. */
+  /** Fetches the avalanche region polygons the first time they are needed. If the fetch fails, the next map view tries again. */
   private loadAvalancheRegions(): Promise<FeatureCollection> {
     this.avalancheRegions ??= fetch(new URL(AVALANCHE_REGION_POLYGONS_URL, self.location.href))
       .then((response) => {
         if (!response.ok) {
-          throw new Error(`${AVALANCHE_REGION_POLYGONS_URL} svarte ${response.status}`);
+          throw new Error(`${AVALANCHE_REGION_POLYGONS_URL} answered ${response.status}`);
         }
         return response.json() as Promise<FeatureCollection>;
       })
@@ -45,8 +45,7 @@ export class RegionInViewWorker implements DoWork<IRegionInViewInput, IRegionInV
   }
 
   private async getRegions(geoHazards: GeoHazard[]): Promise<FeatureCollection> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return geoHazards[0] === GeoHazard.Snow ? this.loadAvalancheRegions() : (regions as any);
+    return geoHazards[0] === GeoHazard.Snow ? this.loadAvalancheRegions() : (regions as FeatureCollection);
   }
 
   private getFeaturesInViewBounds(currentViewAsPolygon: Feature<Polygon>, allRegions: FeatureCollection) {
@@ -81,9 +80,9 @@ export class RegionInViewWorker implements DoWork<IRegionInViewInput, IRegionInV
           this.getRegions(mapView.geoHazards).then(
             (allRegions) => this.findRegionsInView(mapView, allRegions),
             (error) => {
-              // Workeren har ikke LoggingService
+              // The worker has no LoggingService
               // eslint-disable-next-line no-console
-              console.error('Kunne ikke hente regionpolygoner', error);
+              console.error('Could not fetch region polygons', error);
               return { regionInCenter: null, regionsInViewBounds: [], regionsInViewBuffer: [] };
             }
           )
@@ -110,10 +109,11 @@ export class RegionInViewWorker implements DoWork<IRegionInViewInput, IRegionInV
       this.isInsideOrIntersects(f.geometry as Polygon, buff.geometry)
     );
 
+    const regionId = (f: Feature): string => f.properties[featureName].toString();
     return {
-      regionInCenter: featureInCenter ? featureInCenter.properties[featureName].toString() : null,
-      regionsInViewBounds: featuresInViewBounds.map((f) => f.properties[featureName].toString()),
-      regionsInViewBuffer: featuresInViewBuffer.map((f) => f.properties[featureName].toString()),
+      regionInCenter: featureInCenter ? regionId(featureInCenter) : null,
+      regionsInViewBounds: featuresInViewBounds.map(regionId),
+      regionsInViewBuffer: featuresInViewBuffer.map(regionId),
     };
   }
 }
