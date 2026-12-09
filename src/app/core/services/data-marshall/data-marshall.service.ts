@@ -1,4 +1,5 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, injectAsync } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
 import { Router } from '@angular/router';
 import { Platform } from '@ionic/angular';
 import { firstValueFrom, Subject, Subscription } from 'rxjs';
@@ -9,14 +10,15 @@ import { LoggingService } from '../../../modules/shared/services/logging/logging
 import { CancelPromiseTimer } from '../../helpers/cancel-promise-timer';
 import { TripLoggerService } from '../trip-logger/trip-logger.service';
 import { UserSettingService } from '../user-setting/user-setting.service';
-import { WarningService } from '../warning/warning.service';
 const DEBUG_TAG = 'DataMarshallService';
 
 @Injectable({
   providedIn: 'root',
 })
 export class DataMarshallService implements OnReset {
-  private warningService = inject(WarningService);
+  // Lastes bare på native, så web slipper å laste ned varseltjenesten og regiondataene. Se WarningService.
+  private isNative = Capacitor.isNativePlatform();
+  private warningService = injectAsync(() => import('../warning/warning.service').then((m) => m.WarningService));
   private userSettingService = inject(UserSettingService);
   private regobsAuthService = inject(RegobsAuthService);
   private platform = inject(Platform);
@@ -44,7 +46,7 @@ export class DataMarshallService implements OnReset {
     this.subscriptions.push(
       this.userSettingService.appModeLanguageAndCurrentGeoHazard$.subscribe(() => {
         this.loggingService.debug('AppMode, Language or CurrentGeoHazard has changed. Update warnings.', DEBUG_TAG);
-        this.warningService.updateWarnings();
+        this.updateWarnings();
       })
     );
     this.subscriptions.push(
@@ -98,6 +100,13 @@ export class DataMarshallService implements OnReset {
     this.backgroundFetchUpdate(); // Update on resume
   }
 
+  private async updateWarnings(cancel?: Promise<void>) {
+    if (this.isNative) {
+      const warningService = await this.warningService();
+      await warningService.updateWarnings(cancel);
+    }
+  }
+
   stopForegroundUpdate(): void {
     clearTimeout(this.foregroundUpdateInterval);
   }
@@ -110,7 +119,7 @@ export class DataMarshallService implements OnReset {
         : undefined;
       // Use max 20 seconds to backround update, else app will crash (after 30 seconds)
 
-      await this.warningService.updateWarnings(cancelTimer);
+      await this.updateWarnings(cancelTimer);
       await this.tripLoggerService.cleanupOldLegacyTrip();
       this.loggingService.debug('Background update completed', DEBUG_TAG);
     } catch (error) {

@@ -39,7 +39,6 @@ import { WebAttachmentService } from './modules/common-registration/services/add
 import { settings } from 'src/settings';
 import { Observable } from 'rxjs';
 import { AppMode } from './modules/common-core/models';
-import { provideWarningService } from './core/services/warning/provide-warning-service';
 import { ObserverTripsService } from './core/services/observer-trips/observer-trips.service';
 import { GeoJSONService } from './core/services/geojson/geojson.service';
 
@@ -187,5 +186,4 @@ export const APP_PROVIDERS: (Provider | EnvironmentProviders)[] = [
     provide: NewAttachmentService,
     useClass: isPlatform('hybrid') ? FileAttachmentService : WebAttachmentService,
   },
-  provideWarningService(),
 ];

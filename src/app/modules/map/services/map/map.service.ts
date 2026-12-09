@@ -257,7 +257,7 @@ export class MapService {
     );
   }
 
-  // Workeren starter bare på native: på web gir provideWarningService() en stub som aldri abonnerer på denne.
+  // Workeren starter bare på native: bare WarningService abonnerer på denne, og den lastes aldri på web.
   private getMapViewAreaObservable(): Observable<IMapViewAndArea> {
     const currenteMapViewAndGeoHazards = combineLatest([this.mapView$, this.userSettingService.currentGeoHazard$]).pipe(
       filter((value): value is [IMapView, GeoHazard[]] => value[0] != null),

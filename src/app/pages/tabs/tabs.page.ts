@@ -1,11 +1,10 @@
-import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, injectAsync, ChangeDetectionStrategy } from '@angular/core';
 import { IonBadge, IonIcon, IonLabel, IonTabBar, IonTabButton, IonTabs } from '@ionic/angular';
-import { auditTime, combineLatest, concatMap } from 'rxjs';
+import { auditTime, combineLatest, concatMap, from, of, switchMap } from 'rxjs';
 import { FullscreenService } from '../../core/services/fullscreen/fullscreen.service';
 import { UserSettingService } from '../../core/services/user-setting/user-setting.service';
 import { GeoHazard, LangKey } from '../../modules/common-core/models';
 import { SearchCriteriaService } from '../../core/services/search-criteria/search-criteria.service';
-import { WarningService } from '../../core/services/warning/warning.service';
 import { TABS, TabsService } from './tabs.service';
 import { TranslatePipe } from '@ngx-translate/core';
 import { addIcons } from 'ionicons';
@@ -25,19 +24,26 @@ import { settings } from 'src/settings';
 export class TabsPage {
   private fullscreenService = inject(FullscreenService);
   private searchCriteriaService = inject(SearchCriteriaService);
-  private warningService = inject(WarningService);
+  // Varselmerket vises bare på native, så web slipper å laste ned varseltjenesten og regiondataene. Se WarningService.
+  private warningService = injectAsync(() =>
+    import('../../core/services/warning/warning.service').then((m) => m.WarningService)
+  );
   private userSettingService = inject(UserSettingService);
   private tabsService = inject(TabsService);
 
   private language = toSignal(this.userSettingService.language$, { initialValue: LangKey.nb });
-  private warningGroupInMapViewSubscription = toSignal(this.warningService.warningGroupInMapViewObservable$);
+  isNative = Capacitor.isNativePlatform();
+  private warningGroupInMapViewSubscription = toSignal(
+    this.isNative
+      ? from(this.warningService()).pipe(switchMap((service) => service.warningGroupInMapViewObservable$))
+      : of(null)
+  );
   private currentGeoHazardSubscription = toSignal(this.userSettingService.currentGeoHazard$, {
     initialValue: [GeoHazard.NotSpecified],
   });
   selectedTab = toSignal(this.tabsService.selectedTab$, { initialValue: null });
   isFullscreen = toSignal(this.fullscreenService.isFullscreen$, { initialValue: false });
   isDesktop = inject(BreakpointService).isDesktop;
-  isNative = Capacitor.isNativePlatform();
 
   constructor() {
     addIcons({ mapOutline, list, warning, openOutline, analyticsOutline });
