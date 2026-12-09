@@ -1,28 +1,16 @@
+import { Provider } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
+import { WarningLazyService } from './warning-lazy.service';
 import { WarningService } from './warning.service';
-import { of, tap } from 'rxjs';
-import { inject } from '@angular/core';
-import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
+import { WarningWebService } from './warning-web.service';
 
-export function provideWarningService() {
-  if (Capacitor.isNativePlatform()) {
-    return {
-      provide: WarningService,
-      useClass: WarningService,
-    };
-  } else {
-    return {
-      provide: WarningService,
-      useFactory: () => {
-        const logger = inject(LoggingService);
-        const tag = 'WarningService';
-        return {
-          warningGroupInMapViewObservable$: of(null).pipe(
-            tap(() => logger.debug('warningGroupInMapViewObservable$ subsribed but doing nothing on web', tag))
-          ),
-          updateWarnings: () => logger.debug('updateWarnings called but doing nothing on web', tag),
-        };
-      },
-    };
-  }
+/**
+ * Den ekte varseltjenesten brukes bare på native, og lastes da først når noe trenger den.
+ * På web får appen en tjeneste som ikke gjør noe, så verken koden eller regiondataene lastes ned.
+ */
+export function provideWarningService(): Provider {
+  return {
+    provide: WarningService,
+    useClass: Capacitor.isNativePlatform() ? WarningLazyService : WarningWebService,
+  };
 }

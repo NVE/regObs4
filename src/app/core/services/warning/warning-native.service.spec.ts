@@ -13,10 +13,10 @@ import { MapService } from '../../../modules/map/services/map/map.service';
 import { DbHelperService } from '../db-helper/db-helper.service';
 import { UserSettingService } from '../user-setting/user-setting.service';
 import { IWarningApiResult } from './warning-api-result.interface';
-import { WarningService } from './warning.service';
+import { WarningNativeService } from './warning-native.service';
 
-describe('WarningService', () => {
-  let service: WarningService;
+describe('WarningNativeService', () => {
+  let service: WarningNativeService;
 
   beforeEach(() => {
     // aggregateWarningRegions bruker ingen av avhengighetene, så de er tomme mocker
@@ -31,7 +31,7 @@ describe('WarningService', () => {
         provideTestLogger(),
       ],
     });
-    service = TestBed.inject(WarningService);
+    service = TestBed.inject(WarningNativeService);
   });
 
   it('should be created', () => {
