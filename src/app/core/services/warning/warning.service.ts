@@ -36,7 +36,7 @@ const DEBUG_TAG = 'WarningService';
 
 /**
  * Brukes bare på native. Tjenesten har med seg regiondata og moment-timezone (over 1 MB), som ikke skal i
- * web-bunten. Kode som lastes ved oppstart må derfor hente den med injectAsync() og bare når
+ * web-bundlen. Kode som lastes ved oppstart må derfor hente den med injectAsync() og bare når
  * Capacitor.isNativePlatform() er sann, ikke med inject(). Se DataMarshallService og TabsPage.
  * Varsellista og favorittknappen kan bruke inject(), fordi ruta deres er lat og stengt på web.
  */
