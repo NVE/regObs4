@@ -1,6 +1,6 @@
 import avalancheRegionsJson from '../../../assets/json/avalanche-regions.json';
 
-/** Snøskredregion uten polygon. Polygonene ligger i assets/json/avalanche-region-polygons.geojson. */
+/** Snøskredregion uten polygon. Polygonene ligger i assets/json/avalanche-region-polygons.json. */
 export interface AvalancheRegion {
   id: number;
   name: string;

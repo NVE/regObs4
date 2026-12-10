@@ -3,9 +3,11 @@
 //
 // - src/assets/json/avalanche-regions.json: ID, name and type (A/B) per
 //   region, sorted by ID. Imported by WarningService and the region filter.
-// - src/assets/json/avalanche-region-polygons.geojson: one Polygon feature per
-//   region, lng/lat rounded to 5 decimals (about 1 m). Fetched at runtime by
-//   the region-in-view worker, never imported.
+// - src/assets/json/avalanche-region-polygons.json: a GeoJSON FeatureCollection
+//   with one Polygon feature per region, lng/lat rounded to 5 decimals (about
+//   1 m). Fetched at runtime by the region-in-view worker and the map's region
+//   outlines, never imported. It ends in .json, not .geojson, because IIS
+//   (regobs.no) only serves file extensions it has a MIME type for.
 //
 // Usage: node scripts/update-avalanche-regions.mjs
 //
@@ -58,7 +60,7 @@ const featureCollection = {
 writeJson('avalanche-regions.json', JSON.stringify(regionList, null, 2));
 // One feature per line keeps the diff readable without spreading every point over its own line
 writeJson(
-  'avalanche-region-polygons.geojson',
+  'avalanche-region-polygons.json',
   `{"type":"FeatureCollection","features":[\n${featureCollection.features.map((f) => JSON.stringify(f)).join(',\n')}\n]}`
 );
 

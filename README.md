@@ -310,7 +310,7 @@ node scripts/update-avalanche-regions.mjs
 It overwrites two generated files. Don't edit them by hand:
 
 - `src/assets/json/avalanche-regions.json`: ID, name and type (A/B) per region. Bundled with the warning list and the region filter.
-- `src/assets/json/avalanche-region-polygons.geojson`: the region polygons. Fetched at runtime by the region-in-view worker.
+- `src/assets/json/avalanche-region-polygons.json`: the region polygons, as GeoJSON. Fetched at runtime by the region-in-view worker and the map's region outlines. It ends in `.json`, not `.geojson`, because IIS only serves file extensions it has a MIME type for.
 
 The script prints no summary. Review the git diff of the two files before you commit them.
 

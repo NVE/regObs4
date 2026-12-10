@@ -10,7 +10,7 @@ import { IRegionInViewOutput, IRegionInViewInput } from './region-in-view-models
 import type { BBox, Feature, FeatureCollection, Geometry, GeometryCollection, MultiPolygon, Polygon } from 'geojson';
 
 // Relative to the worker's URL, which sits next to index.html
-const AVALANCHE_REGION_POLYGONS_URL = 'assets/json/avalanche-region-polygons.geojson';
+const AVALANCHE_REGION_POLYGONS_URL = 'assets/json/avalanche-region-polygons.json';
 
 export class RegionInViewWorker implements DoWork<IRegionInViewInput, IRegionInViewOutput> {
   private avalancheRegions: Promise<FeatureCollection> | undefined;

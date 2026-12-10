@@ -8,7 +8,7 @@ import { LoggingService } from 'src/app/modules/shared/services/logging/logging.
 const DEBUG_TAG = 'AvalancheRegionPolygonsService';
 
 /** Generert av scripts/update-avalanche-regions.mjs. Hentes ved kjøring, så polygonene havner ikke i noen bundle. */
-const AVALANCHE_REGION_POLYGONS_URL = 'assets/json/avalanche-region-polygons.geojson';
+const AVALANCHE_REGION_POLYGONS_URL = 'assets/json/avalanche-region-polygons.json';
 
 export type AvalancheRegionPolygons = FeatureCollection<Polygon, AvalancheRegion>;
 

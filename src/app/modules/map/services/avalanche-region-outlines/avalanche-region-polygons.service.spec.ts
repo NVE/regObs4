@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideTestLogger } from 'src/testing/test-logging';
 import { AvalancheRegionPolygons, AvalancheRegionPolygonsService } from './avalanche-region-polygons.service';
 
-const URL = 'assets/json/avalanche-region-polygons.geojson';
+const URL = 'assets/json/avalanche-region-polygons.json';
 
 const polygons: AvalancheRegionPolygons = { type: 'FeatureCollection', features: [] };
 
