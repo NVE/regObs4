@@ -83,7 +83,12 @@ export class RegionInViewWorker implements DoWork<IRegionInViewInput, IRegionInV
               // The worker has no LoggingService
               // eslint-disable-next-line no-console
               console.error('Could not fetch region polygons', error);
-              return { regionInCenter: null, regionsInViewBounds: [], regionsInViewBuffer: [] };
+              return {
+                requestId: mapView.requestId,
+                regionInCenter: null,
+                regionsInViewBounds: [],
+                regionsInViewBuffer: [],
+              };
             }
           )
         )
@@ -111,6 +116,7 @@ export class RegionInViewWorker implements DoWork<IRegionInViewInput, IRegionInV
 
     const regionId = (f: Feature): string => f.properties[featureName].toString();
     return {
+      requestId: mapView.requestId,
       regionInCenter: featureInCenter ? regionId(featureInCenter) : null,
       regionsInViewBounds: featuresInViewBounds.map(regionId),
       regionsInViewBuffer: featuresInViewBuffer.map(regionId),
