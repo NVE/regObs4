@@ -28,12 +28,19 @@ import { LogLevel } from '../../../modules/shared/services/logging/log-level.mod
 import { UserSetting } from '../../models/user-settings.model';
 import { NSqlFullUpdateObservable } from '../../helpers/nano-sql/NSqlFullUpdateObservable';
 import { CapacitorHttp } from '@capacitor/core';
+import { AVALANCHE_REGIONS } from '../../models/avalanche-region';
+import { toAvalancheWarningGroups } from './avalanche-warning-groups';
 import regions from '../../../../assets/json/regions.json';
-import avalancheRegionsGeoJson from '../../../../assets/json/varslingsomraader.json';
 import iceForecastRegions from '../../../../assets/json/ice_forecast_regions.json';
 
 const DEBUG_TAG = 'WarningService';
 
+/**
+ * Brukes bare på native. Tjenesten har med seg regiondata og moment-timezone (over 1 MB), som ikke skal i
+ * web-bundlen. Kode som lastes ved oppstart må derfor hente den med injectAsync() og bare når
+ * Capacitor.isNativePlatform() er sann, ikke med inject(). Se DataMarshallService og TabsPage.
+ * Varsellista og favorittknappen kan bruke inject(), fordi ruta deres er lat og stengt på web.
+ */
 @Injectable({
   providedIn: 'root',
 })
@@ -224,7 +231,7 @@ export class WarningService {
   private getDefaultWarningGroups(geoHazard: GeoHazard) {
     switch (geoHazard) {
       case GeoHazard.Snow:
-        return this.getDefaultAvalancheWarningGroups();
+        return toAvalancheWarningGroups(AVALANCHE_REGIONS);
       case GeoHazard.Ice:
         return this.getDefaultIceWarningGroups();
       default:
@@ -269,18 +276,6 @@ export class WarningService {
     const regionFixedCountyNr = countyNr === 50 ? 16 : countyNr;
     // Sort should be from north to south, so we have to reverse numbers
     return regionFixedCountyNr * -1 + 22; // 22 is the max region nr (Jan Mayen)
-  }
-
-  private getDefaultAvalancheWarningGroups(): IWarningGroup[] {
-    return avalancheRegionsGeoJson.features.map((region) => ({
-      id: `${region.properties.omradeID}_${GeoHazard.Snow}`,
-      regionId: `${region.properties.omradeID}`,
-      regionName: region.properties.omradeNavn,
-      regionType: region.properties.regionType,
-      counties: [],
-      geoHazard: GeoHazard.Snow,
-      warnings: [],
-    }));
   }
 
   private getFavouritesAsObservable() {

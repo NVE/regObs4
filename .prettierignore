@@ -1,3 +1,5 @@
 src/app/modules/common-regobs-api
 src/assets/json/helptexts*.json
 src/assets/json/kdvelements*.json
+# Generert av scripts/update-avalanche-regions.mjs
+src/assets/json/avalanche-region*

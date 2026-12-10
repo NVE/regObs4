@@ -4,6 +4,7 @@ applyTo: 'src/**/*.ts,src/**/*.html'
 
 # Angular and TypeScript
 
+- Version gap: this project's Angular (see `package.json`) is newer than the model's training. Before choosing an Angular API or pattern (dependency injection, lazy loading, forms, routing, rendering), search angular.dev with the angular-cli MCP `search_documentation` tool, passing the major version. A built-in API often replaces hand-written plumbing, for example `injectAsync()` for loading a service lazily.
 - Use strict typing, prefer inference when the type is clear, and use `unknown` rather than `any` when a value's type is uncertain.
 - Use standalone components; do not set `standalone: true` because it is the default in Angular 22.
 - Do not set `ChangeDetectionStrategy.OnPush` explicitly; it is the default in Angular 22.

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Capacitor } from '@capacitor/core';
 import { Platform } from '@ionic/angular';
 import { NEVER, Subject } from 'rxjs';
 import { MyPageData } from 'src/app/modules/common-regobs-api/models';
@@ -14,7 +15,8 @@ import { DataMarshallService } from './data-marshall.service';
 describe('DataMarshallService.backgroundFetchUpdate', () => {
   let service: DataMarshallService;
 
-  beforeEach(() => {
+  function setup(isNative: boolean) {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(isNative);
     TestBed.configureTestingModule({
       providers: [
         provideMock(WarningService, { updateWarnings: vi.fn(async () => undefined) }),
@@ -26,16 +28,27 @@ describe('DataMarshallService.backgroundFetchUpdate', () => {
       ],
     });
     service = TestBed.inject(DataMarshallService);
-  });
+  }
 
-  it('updates warnings and cleans up old trips', async () => {
+  it('updates warnings and cleans up old trips on native', async () => {
+    setup(true);
     await service.backgroundFetchUpdate();
 
     expect(injectMock(WarningService).updateWarnings).toHaveBeenCalledOnce();
     expect(injectMock(TripLoggerService).cleanupOldLegacyTrip).toHaveBeenCalledOnce();
   });
 
+  // WarningService og regiondataene den har med seg skal ikke lastes ned på web
+  it('only cleans up old trips on web', async () => {
+    setup(false);
+    await service.backgroundFetchUpdate();
+
+    expect(injectMock(WarningService).updateWarnings).not.toHaveBeenCalled();
+    expect(injectMock(TripLoggerService).cleanupOldLegacyTrip).toHaveBeenCalledOnce();
+  });
+
   it('logs errors instead of rejecting', async () => {
+    setup(true);
     const error = new Error('Database failure');
     injectMock(TripLoggerService).cleanupOldLegacyTrip.mockRejectedValue(error);
     const errorSpy = vi.spyOn(TestBed.inject(LoggingService), 'error');

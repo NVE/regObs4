@@ -2,6 +2,7 @@ import { AsyncPipe } from '@angular/common';
 import {
   AfterViewChecked,
   Component,
+  Injector,
   OnDestroy,
   OnInit,
   inject,
@@ -78,6 +79,7 @@ import { DataLoadComponent } from '../../modules/data-load/components/data-load/
 import { FilterMenuComponent } from 'src/app/modules/side-menu/components/filter-menu/filter-menu.component';
 import { settings } from 'src/settings';
 import { MapItem } from 'src/app/core/models/map-item.model';
+import { drawAvalancheRegionOutlines } from 'src/app/modules/map/services/avalanche-region-outlines/draw-avalanche-region-outlines';
 
 const DEBUG_TAG = 'HomePage';
 
@@ -134,6 +136,7 @@ export class HomePage extends RouterPage implements OnInit, AfterViewChecked, On
   private translateService = inject(TranslateService);
   private offlineMapService = inject(OfflineMapService);
   private document = inject<Document>(DOCUMENT);
+  private injector = inject(Injector);
 
   readonly mapItemBar = viewChild.required(MapItemBarComponent);
   readonly mapComponent = viewChild.required(MapComponent);
@@ -359,6 +362,7 @@ export class HomePage extends RouterPage implements OnInit, AfterViewChecked, On
 
   async onMapReady(leafletMap: L.Map) {
     this.map = leafletMap;
+    drawAvalancheRegionOutlines(leafletMap, this.searchCriteriaService.criteria, this.injector);
 
     // Hvis applikasjonen har startet opp uten kartutsnitt i url, sett bounds til hele norge (inkl. svalbard),
     // men bare hvis vi ikke har på GPS-sporing (som vi gjør i appen)

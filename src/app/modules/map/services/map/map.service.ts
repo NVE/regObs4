@@ -15,6 +15,7 @@ import {
   startWith,
   debounceTime,
   pairwise,
+  withLatestFrom,
 } from 'rxjs/operators';
 import { IMapViewAndArea } from './map-view-and-area.interface';
 import { UserSettingService } from '../../../../core/services/user-setting/user-setting.service';
@@ -257,37 +258,42 @@ export class MapService {
     );
   }
 
+  // Workeren starter bare på native: bare WarningService abonnerer på denne, og den lastes aldri på web.
+  // Én worker tar imot alle kartutsnittene, så polygonene den har hentet, gjenbrukes.
   private getMapViewAreaObservable(): Observable<IMapViewAndArea> {
-    const currenteMapViewAndGeoHazards = combineLatest([this.mapView$, this.userSettingService.currentGeoHazard$]).pipe(
+    const requests$ = combineLatest([this.mapView$, this.userSettingService.currentGeoHazard$]).pipe(
       filter((value): value is [IMapView, GeoHazard[]] => value[0] != null),
-      map(([mapView, geoHazards]) => ({
+      map(([mapView, geoHazards], requestId) => ({
         mapView,
-        bounds: [
-          mapView.bounds.getSouthWest().lng, // minx
-          mapView.bounds.getSouthWest().lat, // miny
-          mapView.bounds.getNorthEast().lng, // maxx
-          mapView.bounds.getNorthEast().lat, // maxy
-        ],
-        center: { lat: mapView.center.lat, lng: mapView.center.lng },
-        geoHazards,
-      }))
+        input: {
+          requestId,
+          bounds: [
+            mapView.bounds.getSouthWest().lng, // minx
+            mapView.bounds.getSouthWest().lat, // miny
+            mapView.bounds.getNorthEast().lng, // maxx
+            mapView.bounds.getNorthEast().lat, // maxy
+          ],
+          center: { lat: mapView.center.lat, lng: mapView.center.lng },
+          geoHazards,
+        } satisfies IRegionInViewInput,
+      })),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
-    return currenteMapViewAndGeoHazards.pipe(
-      switchMap((cvg) =>
-        fromWorker<IRegionInViewInput, IRegionInViewOutput>(
-          () =>
-            new Worker(new URL('../../web-workers/region-in-view.worker', import.meta.url), {
-              type: 'module',
-            }),
-          currenteMapViewAndGeoHazards
-        ).pipe(
-          map((result) => ({
-            ...cvg.mapView,
-            ...result,
-          }))
-        )
-      ),
+    return fromWorker<IRegionInViewInput, IRegionInViewOutput>(
+      () =>
+        new Worker(new URL('../../web-workers/region-in-view.worker', import.meta.url), {
+          type: 'module',
+        }),
+      requests$.pipe(map((request) => request.input))
+    ).pipe(
+      withLatestFrom(requests$),
+      // Svar på et kartutsnitt som alt er byttet ut, forkastes
+      filter(([result, latest]) => result.requestId === latest.input.requestId),
+      map(([{ requestId: _requestId, ...result }, latest]) => ({
+        ...latest.mapView,
+        ...result,
+      })),
       tap((val) => this.loggingService.debug('MapViewArea changed', DEBUG_TAG, val)),
       shareReplay(1)
     );

@@ -301,14 +301,18 @@ Revert changes in regobs-api.module.ts
 
 ## Update Avalanche Warning Regions
 
-Download new regions from [https://nedlasting.nve.no/gis/#].
+The avalanche regions come from the Varsom API `Region` endpoint (the same API as `settings.services.warning.Snow.apiUrl`). Run:
 
-- Select "Varslingsområder" -> "Snøskred"
-- Format: GeoJson
-- Coordinates: Geographic WGS84 (lat, lng)
-- Area: "Landsdekkende"
+```
+node scripts/update-avalanche-regions.mjs
+```
 
-Overwrite /assets/json/varslingsomraader.json
+It overwrites two generated files. Don't edit them by hand:
+
+- `src/assets/json/avalanche-regions.json`: ID, name and type (A/B) per region. Bundled with the warning list and the region filter.
+- `src/assets/json/avalanche-region-polygons.json`: the region polygons, as GeoJSON. Fetched at runtime by the region-in-view worker and the map's region outlines. It ends in `.json`, not `.geojson`, because IIS only serves file extensions it has a MIME type for.
+
+The script prints no summary. Review the git diff of the two files before you commit them.
 
 ## Update counties and municipalities
 
