@@ -1,9 +1,9 @@
 import 'src/global-polyfill';
-import { from, Observable } from 'rxjs';
+import { from, Observable, of } from 'rxjs';
 import { DoWork, runWorker } from 'observable-webworker';
 import { bboxPolygon, booleanContains, booleanWithin, point, buffer, booleanIntersects } from '@turf/turf';
 import { GeoHazard } from 'src/app/modules/common-core/models';
-import { switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { settings } from '../../../../settings';
 import regions from './../../../../assets/json/regions-simple-polygons.json';
 import { IRegionInViewOutput, IRegionInViewInput } from './region-in-view-models';
@@ -75,22 +75,21 @@ export class RegionInViewWorker implements DoWork<IRegionInViewInput, IRegionInV
 
   public work(input$: Observable<IRegionInViewInput>): Observable<IRegionInViewOutput> {
     return input$.pipe(
+      // The calculation runs in map(), so switchMap skips it for views that a newer view replaced
       switchMap((mapView) =>
-        from(
-          this.getRegions(mapView.geoHazards).then(
-            (allRegions) => this.findRegionsInView(mapView, allRegions),
-            (error) => {
-              // The worker has no LoggingService
-              // eslint-disable-next-line no-console
-              console.error('Could not fetch region polygons', error);
-              return {
-                requestId: mapView.requestId,
-                regionInCenter: null,
-                regionsInViewBounds: [],
-                regionsInViewBuffer: [],
-              };
-            }
-          )
+        from(this.getRegions(mapView.geoHazards)).pipe(
+          map((allRegions) => this.findRegionsInView(mapView, allRegions)),
+          catchError((error) => {
+            // The worker has no LoggingService
+            // eslint-disable-next-line no-console
+            console.error('Could not fetch region polygons', error);
+            return of<IRegionInViewOutput>({
+              requestId: mapView.requestId,
+              regionInCenter: null,
+              regionsInViewBounds: [],
+              regionsInViewBuffer: [],
+            });
+          })
         )
       )
     );
