@@ -1,53 +1,37 @@
-import { TestBed, inject } from '@angular/core/testing';
-
-import { AppResetService } from './app-reset.service';
+import { TestBed } from '@angular/core/testing';
+import { provideMock, injectMock } from 'src/testing/provide-mock';
+import { provideTestLogger } from 'src/testing/test-logging';
+import type { Mocked } from 'vitest';
 import { DbHelperService } from '../../../../core/services/db-helper/db-helper.service';
-import { LoggingService } from '../logging/logging.service';
 import { OnReset } from '../../interfaces/on-reset.interface';
+import { AppResetService } from './app-reset.service';
 
 describe('AppResetService', () => {
-  let dbHelperService: DbHelperService;
-  let loggingService: LoggingService;
-  let firstResetService: OnReset;
-  let secondResetService: OnReset;
+  let resetServices: Mocked<OnReset>[];
   let service: AppResetService;
 
   beforeEach(() => {
-    dbHelperService = jasmine.createSpyObj('DbHelperService', {
-      resetDb: () => Promise.resolve(),
-    });
-    loggingService = jasmine.createSpyObj('LoggingService', {
-      log: () => {
-        return;
-      },
-    });
-    firstResetService = jasmine.createSpyObj('OnReset', ['appOnReset', 'appOnResetComplete']);
-    secondResetService = jasmine.createSpyObj('OnReset', ['appOnReset', 'appOnResetComplete']);
-
+    resetServices = [
+      { appOnReset: vi.fn(), appOnResetComplete: vi.fn() },
+      { appOnReset: vi.fn(), appOnResetComplete: vi.fn() },
+    ];
     TestBed.configureTestingModule({
       providers: [
-        { provide: DbHelperService, useValue: dbHelperService },
-        { provide: LoggingService, useValue: loggingService },
-        { provide: 'OnReset', useValue: firstResetService, multi: true },
-        { provide: 'OnReset', useValue: secondResetService, multi: true },
+        provideMock(DbHelperService, { resetDb: vi.fn(async () => undefined) }),
+        provideTestLogger(),
+        ...resetServices.map((useValue) => ({ provide: 'OnReset', useValue, multi: true })),
       ],
     });
+    service = TestBed.inject(AppResetService);
   });
 
-  beforeEach(inject([AppResetService], (appResetService: AppResetService) => {
-    service = appResetService;
-  }));
-
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
-  it('appOnReset should be called for all OnReset providers', async () => {
+  it('calls appOnReset and appOnResetComplete on all OnReset providers', async () => {
     await service.resetApp();
-    expect(dbHelperService.resetDb).toHaveBeenCalled();
-    expect(firstResetService.appOnReset).toHaveBeenCalled();
-    expect(secondResetService.appOnReset).toHaveBeenCalled();
-    expect(firstResetService.appOnResetComplete).toHaveBeenCalled();
-    expect(secondResetService.appOnResetComplete).toHaveBeenCalled();
+
+    expect(injectMock(DbHelperService).resetDb).toHaveBeenCalledOnce();
+    for (const reset of resetServices) {
+      expect(reset.appOnReset).toHaveBeenCalledOnce();
+      expect(reset.appOnResetComplete).toHaveBeenCalledOnce();
+    }
   });
 });

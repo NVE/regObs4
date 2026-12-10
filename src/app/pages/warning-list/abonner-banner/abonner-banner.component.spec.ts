@@ -1,27 +1,32 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-import { AbonnerBannerComponent } from './abonner-banner.component';
-import { LoggingService } from 'src/app/modules/shared/services/logging/logging.service';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
-import { TestLoggingService } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { ExternalLinkService } from 'src/app/core/services/external-link/external-link.service';
+import { injectMock, provideMock } from 'src/testing/provide-mock';
+import { AbonnerBannerComponent } from './abonner-banner.component';
 
 describe('AbonnerBannerComponent', () => {
-  let component: AbonnerBannerComponent;
   let fixture: ComponentFixture<AbonnerBannerComponent>;
 
-  beforeEach(waitForAsync(() => {
+  beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [AbonnerBannerComponent],
-      providers: [{ provide: LoggingService, useClass: TestLoggingService }, provideTranslateService()],
-    }).compileComponents();
-  }));
-
-  beforeEach(() => {
+      providers: [
+        // ExternalLinkService åpner lenken med Capacitor Browser-pluginen
+        provideMock(ExternalLinkService, { openExternalLink: vi.fn(async () => undefined) }),
+        provideTranslateService(),
+      ],
+    });
     fixture = TestBed.createComponent(AbonnerBannerComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('opens abonner.varsom.no when the button is clicked', async () => {
+    await fixture.whenStable();
+
+    fixture.nativeElement.querySelector('ion-button').click();
+    await fixture.whenStable();
+
+    expect(injectMock(ExternalLinkService).openExternalLink).toHaveBeenCalledExactlyOnceWith(
+      'https://abonner.varsom.no'
+    );
   });
 });

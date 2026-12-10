@@ -1,444 +1,307 @@
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
+import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
 import { AppMode, GeoHazard } from 'src/app/modules/common-core/models';
 import {
   AttachmentUploadEditModel,
   RegistrationTid,
   SyncStatus,
 } from 'src/app/modules/common-registration/registration.models';
-import { DraftRepositoryService } from './draft-repository.service';
-import { provideTestLogger } from 'src/app/modules/shared/services/logging/test-logging.service';
-import { firstValueFrom, Observable, of, ReplaySubject } from 'rxjs';
-import { DatabaseService } from '../database/database.service';
 import { NewAttachmentService } from 'src/app/modules/common-registration/registration.services';
-import { RegistrationDraft } from './draft-model';
-import { UserSettingService } from '../user-setting/user-setting.service';
 import {
   GeneralObservationEditModel,
   RegistrationEditModel,
   RegistrationViewModel,
 } from 'src/app/modules/common-regobs-api';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideFakeDatabase } from 'src/testing/fake-database';
+import { injectMock, provideMock } from 'src/testing/provide-mock';
+import { provideTestLogger } from 'src/testing/test-logging';
+import { DatabaseService } from '../database/database.service';
+import { UserSetting } from '../../models/user-settings.model';
+import { UserSettingService } from '../user-setting/user-setting.service';
+import { RegistrationDraft } from './draft-model';
+import { DraftRepositoryService } from './draft-repository.service';
 
-//key-value-store used to mock the database
-class TestDatabaseService {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  store: Map<string, any> = new Map();
-
-  private ready = new ReplaySubject<void>();
-  readonly ready$: Observable<void> = this.ready.asObservable();
-
-  constructor() {
-    this.ready.next();
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async set(key: string, value: any): Promise<void> {
-    this.store.set(key, JSON.stringify(value));
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async get(key: string): Promise<any> {
-    const value = this.store.get(key);
-    if (value) return JSON.parse(value);
-    return undefined;
-  }
-
-  async keys(): Promise<string[]> {
-    return [...this.store.keys()];
-  }
-
-  async remove(key: string): Promise<void> {
-    this.store.delete(key);
-  }
-}
+// Lar databasekall og omlasting av drafts$ bli ferdige
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve));
 
 describe('DraftRepositoryService', () => {
-  let database: TestDatabaseService;
-  let newAttachmentService: jasmine.SpyObj<NewAttachmentService>;
-  let userSettingService: UserSettingService;
+  let database: DatabaseService;
+  let appMode$: BehaviorSubject<AppMode>;
+  let userSetting$: BehaviorSubject<Partial<UserSetting>>;
+  let service: DraftRepositoryService;
 
   beforeEach(() => {
-    database = new TestDatabaseService();
+    appMode$ = new BehaviorSubject(AppMode.Test);
+    userSetting$ = new BehaviorSubject<Partial<UserSetting>>({ preferCompleteSnowObservations: false });
 
     TestBed.configureTestingModule({
       providers: [
         provideTestLogger(),
-        provideTranslateService(),
-        {
-          provide: NewAttachmentService,
-          useValue: jasmine.createSpyObj('NewAttachmentService', ['removeAttachments', 'getAttachments']),
-        },
-        {
-          provide: DatabaseService,
-          useValue: database,
-        },
+        provideFakeDatabase(),
+        provideMock(NewAttachmentService, {
+          removeAttachments: vi.fn(async () => undefined),
+          getAttachments: vi.fn(() => of([])),
+        }),
+        provideMock(UserSettingService, {
+          appMode$,
+          userSetting$: userSetting$ as BehaviorSubject<UserSetting>,
+        }),
       ],
     });
-    newAttachmentService = TestBed.inject(NewAttachmentService) as jasmine.SpyObj<NewAttachmentService>;
-    userSettingService = TestBed.inject(UserSettingService);
-    userSettingService.updateUserSettings({ appMode: AppMode.Test });
+    database = TestBed.inject(DatabaseService);
+    service = TestBed.inject(DraftRepositoryService);
   });
 
-  it('create() should return an empty draft', async () => {
-    const service = TestBed.inject(DraftRepositoryService);
+  // create() gir en InitDraft uten DtObsTime, men save() godtar den
+  async function createDraft(geoHazard: GeoHazard) {
+    return (await service.create(geoHazard)) as RegistrationDraft;
+  }
+
+  it('create() returns an empty draft', async () => {
     const draft = await service.create(GeoHazard.Ice);
+
     expect(draft.uuid.length).toBeGreaterThan(0);
     expect(draft.syncStatus).toBe(SyncStatus.Draft);
     expect(draft.simpleMode).toBe(false);
-    expect(draft.registration.GeoHazardTID).toBe(GeoHazard.Ice);
-    expect(draft.lastSavedTime).toBe(undefined); //not saved yet
-    expect((draft.registration as Partial<RegistrationEditModel>).DtObsTime).toBe(undefined);
-    expect(draft.registration.ObsLocation).toEqual(undefined);
-    expect(draft.registration.Attachments).toEqual(undefined);
+    expect(draft.registration).toEqual({ GeoHazardTID: GeoHazard.Ice });
+    expect(draft.lastSavedTime).toBeUndefined();
   });
 
-  it('create() should choose simple mode for snow registrations if simple mode setting is set', async () => {
-    const service = TestBed.inject(DraftRepositoryService);
-    const snowDraft = await service.create(GeoHazard.Snow);
-    expect(snowDraft.simpleMode).toBeTrue();
+  it('create() uses simple mode for snow drafts unless the user prefers complete snow observations', async () => {
+    await expect(service.create(GeoHazard.Snow)).resolves.toMatchObject({ simpleMode: true });
+    await expect(service.create(GeoHazard.Ice)).resolves.toMatchObject({ simpleMode: false });
+    await expect(service.create(GeoHazard.Soil)).resolves.toMatchObject({ simpleMode: false });
+    await expect(service.create(GeoHazard.Water)).resolves.toMatchObject({ simpleMode: false });
 
-    //verify that drafts for other geo hazards don't have simple mode
-    const iceDraft = await service.create(GeoHazard.Ice);
-    expect(iceDraft.simpleMode).toBeFalse();
-    const soilDraft = await service.create(GeoHazard.Soil);
-    expect(soilDraft.simpleMode).toBeFalse();
-    const waterDraft = await service.create(GeoHazard.Water);
-    expect(waterDraft.simpleMode).toBeFalse();
+    userSetting$.next({ preferCompleteSnowObservations: true });
 
-    //deselect simple mode setting => snow drafts should now be created with complete mode, not simple
-    userSettingService.saveUserSettings({
-      ...(await firstValueFrom(userSettingService.userSetting$)),
-      appMode: AppMode.Test,
-      preferCompleteSnowObservations: true,
-    });
-    const completeSnowDraft = await service.create(GeoHazard.Snow);
-    expect(completeSnowDraft.simpleMode).toBeFalse();
+    await expect(service.create(GeoHazard.Snow)).resolves.toMatchObject({ simpleMode: false });
   });
 
-  it('load() should be backward compatible with database model before simpleMode was added', async () => {
-    const service = TestBed.inject(DraftRepositoryService);
+  it('load() reads drafts stored before simpleMode was added', async () => {
     const uuid = 'DRAFT_WITHOUT_SIMPLE_MODE';
-    const oldDraftRecord = {
+    await database.set(`drafts.TEST.${uuid}`, {
       UUID: uuid,
       syncStatus: SyncStatus.Draft,
-      lastSavedTime: new Date().getMilliseconds(),
+      lastSavedTime: 0,
       registration: {
         GeoHazardTID: GeoHazard.Snow,
         DtObsTime: null,
         ObsLocation: { Latitude: 0, Longitude: 0 },
         Attachments: [],
       },
-    };
-    database.set(`drafts.TEST.${uuid}`, oldDraftRecord);
+    });
 
     const loadedDraft = await service.load(uuid);
+
     expect(loadedDraft.simpleMode).toBeUndefined();
   });
 
-  it('save() should store a draft', async () => {
-    const service = TestBed.inject(DraftRepositoryService);
-    const draft = await service.create(GeoHazard.Snow);
+  it('save() stores a draft', async () => {
+    const draft = await createDraft(GeoHazard.Snow);
     const registration: RegistrationEditModel = {
       ...draft.registration,
       DtObsTime: '2022-02-13 08:00',
-      SnowSurfaceObservation: {
-        Comment: 'comment',
-        SnowDepth: 3.5,
-      },
+      SnowSurfaceObservation: { Comment: 'comment', SnowDepth: 3.5 },
     };
+
     await service.save({ ...draft, registration });
 
-    const savedDraft = await database.get(`drafts.TEST.${draft.uuid}`);
-    expect(savedDraft.uuid).toEqual(draft.uuid);
-    expect(savedDraft.syncStatus).toBe(SyncStatus.Draft);
-    expect(savedDraft.simpleMode).toBeTrue();
-    expect(savedDraft.registration.GeoHazardTID).toBe(GeoHazard.Snow);
-    expect(savedDraft.registration.DtObsTime).toBe('2022-02-13 08:00');
-    expect(savedDraft.registration.ObsLocation).toEqual(undefined);
-    expect(savedDraft.registration.Attachments).toEqual(undefined);
-    expect(savedDraft.registration.SnowSurfaceObservation).toEqual({
-      Comment: 'comment',
-      SnowDepth: 3.5,
+    const savedDraft = await database.get<RegistrationDraft>(`drafts.TEST.${draft.uuid}`);
+    expect(savedDraft).toEqual({
+      uuid: draft.uuid,
+      syncStatus: SyncStatus.Draft,
+      simpleMode: true,
+      registration: {
+        GeoHazardTID: GeoHazard.Snow,
+        DtObsTime: '2022-02-13 08:00',
+        SnowSurfaceObservation: { Comment: 'comment', SnowDepth: 3.5 },
+      },
+      lastSavedTime: expect.any(Number),
     });
     expect(savedDraft.lastSavedTime).toBeLessThanOrEqual(Date.now());
   });
 
-  it('newly saved drafts should be unique', async () => {
-    const service = TestBed.inject(DraftRepositoryService);
-    const draft = await service.create(GeoHazard.Snow);
-    await service.save(draft as RegistrationDraft);
-    const draft2 = await service.create(GeoHazard.Snow);
-    await service.save(draft2 as RegistrationDraft);
-    expect(database.store.size).toEqual(2);
-    expect(database.store.has(`drafts.TEST.${draft.uuid}`)).toBeTrue();
-    expect(database.store.has(`drafts.TEST.${draft2.uuid}`)).toBeTrue();
+  it('save() stores new drafts under separate keys', async () => {
+    const draft = await createDraft(GeoHazard.Snow);
+    await service.save(draft);
+    const draft2 = await createDraft(GeoHazard.Snow);
+    await service.save(draft2);
+
+    await expect(database.keys()).resolves.toEqual([`drafts.TEST.${draft.uuid}`, `drafts.TEST.${draft2.uuid}`]);
   });
 
-  it('we can change a registration, save it and load the changed registration', async () => {
-    const service = TestBed.inject(DraftRepositoryService);
-    const irrelevantDraft1 = await service.create(GeoHazard.Snow);
-    await service.save(irrelevantDraft1 as RegistrationDraft);
-
-    const draft = await service.create(GeoHazard.Ice);
+  it('load() returns the changed draft after save(), and leaves other drafts alone', async () => {
+    const irrelevantDraft1 = await createDraft(GeoHazard.Snow);
+    await service.save(irrelevantDraft1);
+    const draft = await createDraft(GeoHazard.Ice);
     draft.registration.GeneralObservation = { Comment: 'v.1' };
-    await service.save(draft as RegistrationDraft);
+    await service.save(draft);
+    const irrelevantDraft2 = await createDraft(GeoHazard.Soil);
+    await service.save(irrelevantDraft2);
 
-    const irrelevantDraft2 = await service.create(GeoHazard.Soil);
-    await service.save(irrelevantDraft2 as RegistrationDraft);
-
-    //verify that the comment was saved and we can load it
     const savedDraft = await service.load(draft.uuid);
-    expect(savedDraft.registration.GeneralObservation).toEqual({ Comment: 'v.1' });
 
-    //irreleant registrations are not changed
-    expect(await service.load(irrelevantDraft1.uuid)).toEqual({
-      ...(irrelevantDraft1 as RegistrationDraft),
-      lastSavedTime: jasmine.any(Number),
+    expect(savedDraft.registration.GeneralObservation).toEqual({ Comment: 'v.1' });
+    await expect(service.load(irrelevantDraft1.uuid)).resolves.toEqual({
+      ...irrelevantDraft1,
+      lastSavedTime: expect.any(Number),
     });
-    expect(await service.load(irrelevantDraft2.uuid)).toEqual({
-      ...(irrelevantDraft2 as RegistrationDraft),
-      lastSavedTime: jasmine.any(Number),
+    await expect(service.load(irrelevantDraft2.uuid)).resolves.toEqual({
+      ...irrelevantDraft2,
+      lastSavedTime: expect.any(Number),
     });
   });
 
-  it('we get notified when registrations are saved', fakeAsync(async () => {
-    const service = TestBed.inject(DraftRepositoryService);
-    const draft = await service.create(GeoHazard.Ice);
+  it('drafts$ has the latest version after each save()', async () => {
+    const draft = await createDraft(GeoHazard.Ice);
     draft.registration.GeneralObservation = { Comment: 'v.1' };
+    await service.save(draft);
 
-    await service.save(draft as RegistrationDraft);
-    tick();
+    const drafts = await firstValueFrom(service.drafts$);
+    expect(drafts.length).toBe(1);
+    expect(drafts[0].uuid).toEqual(draft.uuid);
+    expect(drafts[0].registration.GeneralObservation).toEqual({ Comment: 'v.1' });
 
-    //check if we get notified after first save
-    const updatedDrafts = await firstValueFrom(service.drafts$);
-    expect(updatedDrafts.length).toBe(1);
-    const updatedDraft = updatedDrafts[0];
-    expect(updatedDraft.uuid).toEqual(draft.uuid);
-    expect(updatedDraft.registration.GeneralObservation).toEqual({ Comment: 'v.1' });
+    drafts[0].registration.GeneralObservation = { Comment: 'v.2' };
+    await service.save(drafts[0]);
+    await settle();
 
-    //try to change the comment and check if we get notified about the changes
-    updatedDraft.registration.GeneralObservation = { Comment: 'v.2' };
-    await service.save(updatedDraft);
+    const drafts2 = await firstValueFrom(service.drafts$);
+    expect(drafts2.length).toBe(1);
+    expect(drafts2[0].uuid).toEqual(draft.uuid);
+    expect(drafts2[0].registration.GeneralObservation).toEqual({ Comment: 'v.2' });
+  });
 
-    // Let draftService handle the update
-    tick();
-
-    //check notfication
-    const updatedDrafts2 = await firstValueFrom(service.drafts$);
-    expect(updatedDrafts2.length).toBe(1);
-    const updatedDraft2 = updatedDrafts2[0];
-    expect(updatedDraft2.uuid).toEqual(draft.uuid);
-    expect(updatedDraft2.registration.GeneralObservation).toEqual({ Comment: 'v.2' });
-  }));
-
-  it('we can use drafts$ as a stream when registrations are saved', async () => {
-    const service = TestBed.inject(DraftRepositoryService);
-    const draft = await service.create(GeoHazard.Ice);
+  it('drafts$ emits once for the start state and once per save()', async () => {
+    const draft = await createDraft(GeoHazard.Ice);
     draft.registration.GeneralObservation = { Comment: 'v.1' };
-
-    let i = 0;
-    const draftsResult: RegistrationDraft[][] = [];
-    const streamFinished = new Promise<void>((resolve) => {
+    const emitted: RegistrationDraft[][] = [];
+    const threeEmitted = new Promise<void>((resolve) => {
       service.drafts$.subscribe((drafts) => {
-        draftsResult.push(drafts);
-        i += 1;
-        if (i === 3) {
-          resolve();
-        }
+        emitted.push(drafts);
+        if (emitted.length === 3) resolve();
       });
     });
 
-    await service.save(draft as RegistrationDraft);
-
-    //try to change the comment and check if we get notified about the changes
+    await service.save(draft);
     draft.registration.GeneralObservation = { Comment: 'v.2' };
-    await service.save(draft as RegistrationDraft);
+    await service.save(draft);
+    await threeEmitted;
 
-    await streamFinished;
-
-    expect(draftsResult[0]).toEqual([]);
-
-    expect(draftsResult[1].length).toBe(1);
-    const updatedDraft = draftsResult[1][0];
-    expect(updatedDraft.uuid).toEqual(draft.uuid);
-    expect(updatedDraft.registration.GeneralObservation).toEqual({ Comment: 'v.1' });
-
-    //check notfication
-    expect(draftsResult[2].length).toBe(1);
-    const updatedDraft2 = draftsResult[2][0];
-    expect(updatedDraft2.uuid).toEqual(draft.uuid);
-    expect(updatedDraft2.registration.GeneralObservation).toEqual({ Comment: 'v.2' });
+    expect(emitted[0]).toEqual([]);
+    expect(emitted[1].map((d) => d.registration.GeneralObservation)).toEqual([{ Comment: 'v.1' }]);
+    expect(emitted[2].map((d) => d.registration.GeneralObservation)).toEqual([{ Comment: 'v.2' }]);
   });
 
-  it('delete works', fakeAsync(async () => {
-    const service = TestBed.inject(DraftRepositoryService);
-    const draft = await service.create(GeoHazard.Ice);
-    await service.save(draft as RegistrationDraft);
-
-    expect(database.store.size).toBe(1);
+  it('delete() removes the draft and its attachments', async () => {
+    const draft = await createDraft(GeoHazard.Ice);
+    await service.save(draft);
 
     await service.delete(draft.uuid);
-    tick();
+    await settle();
 
-    const draftChanges = await firstValueFrom(service.drafts$);
+    await expect(firstValueFrom(service.drafts$)).resolves.toEqual([]);
+    await expect(database.keys()).resolves.toEqual([]);
+    await expect(service.load(draft.uuid)).resolves.toBeNull();
+    expect(injectMock(NewAttachmentService).removeAttachments).toHaveBeenCalledExactlyOnceWith(draft.uuid);
+  });
 
-    //verify that we have no drafts left
-    expect(draftChanges.length).toBe(0);
-    expect(!database.store.has(`drafts.TEST.${draft.uuid}`)).toBeTrue();
-    expect(await service.load(draft.uuid)).toBeUndefined();
-    // Check that draftService requests newAttachmentService to delete draft images
-    expect(newAttachmentService.removeAttachments).toHaveBeenCalledWith(draft.uuid);
-  }));
+  it('delete() removes the draft from the database even if attachment cleanup fails', async () => {
+    // Regresjonstest: tidligere stoppet en feil i removeAttachments() slettingen fra databasen,
+    // så kladden ble liggende med syncStatus Sync og ble sendt inn på nytt ved neste oppstart.
+    const draft = await createDraft(GeoHazard.Ice);
+    await service.save(draft);
+    injectMock(NewAttachmentService).removeAttachments.mockRejectedValue(new Error('Filesystem.rmdir failed'));
 
-  it('delete removes the draft from database even if attachment cleanup fails', fakeAsync(async () => {
-    // Regression test: previously removeAttachments() throwing would prevent
-    // databaseService.remove() from running, leaving the draft in the DB with
-    // syncStatus: Sync — causing it to be re-submitted on next app start.
-    const service = TestBed.inject(DraftRepositoryService);
-    const draft = await service.create(GeoHazard.Ice);
-    await service.save(draft as RegistrationDraft);
+    await expect(service.delete(draft.uuid)).resolves.toBeUndefined();
+    await settle();
 
-    expect(database.store.size).toBe(1);
+    await expect(database.keys()).resolves.toEqual([]);
+    await expect(firstValueFrom(service.drafts$)).resolves.toEqual([]);
+  });
 
-    // Simulate a filesystem error (e.g. Filesystem.rmdir failed)
-    newAttachmentService.removeAttachments.and.rejectWith(new Error('Filesystem.rmdir failed'));
+  it('keeps drafts from different app modes apart', async () => {
+    const draft1inTest = await createDraft(GeoHazard.Ice);
+    await service.save(draft1inTest);
+    const draft2inTest = await createDraft(GeoHazard.Ice);
+    await service.save(draft2inTest);
 
-    // delete() should not throw
-    await expectAsync(service.delete(draft.uuid)).toBeResolved();
-    tick();
+    appMode$.next(AppMode.Demo);
+    await settle();
 
-    // The draft must be gone from the database despite the attachment error
-    expect(database.store.has(`drafts.TEST.${draft.uuid}`)).toBeFalse();
-    const draftChanges = await firstValueFrom(service.drafts$);
-    expect(draftChanges.length).toBe(0);
-  }));
+    await expect(firstValueFrom(service.drafts$)).resolves.toEqual([]);
+    const draft1inDemo = await createDraft(GeoHazard.Ice);
+    await service.save(draft1inDemo);
+    await expect(service.load(draft1inTest.uuid)).resolves.toBeNull();
+    // Alle kladder ligger i databasen, uansett app-modus
+    await expect(database.keys()).resolves.toEqual([
+      `drafts.TEST.${draft1inTest.uuid}`,
+      `drafts.TEST.${draft2inTest.uuid}`,
+      `drafts.DEMO.${draft1inDemo.uuid}`,
+    ]);
 
-  it('we do not mix data from different environments', fakeAsync(async () => {
-    const service = TestBed.inject(DraftRepositoryService);
-    //save 2 drafts in test environment
-    const draft1inTest = await service.create(GeoHazard.Ice);
-    await service.save(draft1inTest as RegistrationDraft);
+    appMode$.next(AppMode.Test);
+    await settle();
 
-    const draft2inTest = await service.create(GeoHazard.Ice);
-    await service.save(draft2inTest as RegistrationDraft);
-
-    userSettingService.saveUserSettings({
-      ...(await firstValueFrom(userSettingService.userSetting$)),
-      appMode: AppMode.Demo,
+    await expect(firstValueFrom(service.drafts$)).resolves.toHaveLength(2);
+    await expect(service.load(draft1inTest.uuid)).resolves.toEqual({
+      ...draft1inTest,
+      lastSavedTime: expect.any(Number),
     });
-    tick();
-
-    const draftChanges = await firstValueFrom(service.drafts$);
-    expect(draftChanges.length).toBe(0); //no drafts in demo yet
-
-    //save a draft in demo environment
-    const draft1inDemo = await service.create(GeoHazard.Ice);
-    await service.save(draft1inDemo as RegistrationDraft);
-
-    //drafts in test database not available in demo environment
-    expect(await service.load(draft1inTest.uuid)).toBe(undefined);
-
-    //but all drafts exists in database regardsless of environment
-    expect(database.store.has(`drafts.TEST.${draft1inTest.uuid}`)).toBeTrue();
-    expect(database.store.has(`drafts.TEST.${draft2inTest.uuid}`)).toBeTrue();
-    expect(database.store.has(`drafts.DEMO.${draft1inDemo.uuid}`)).toBeTrue();
-
-    userSettingService.saveUserSettings({
-      ...(await firstValueFrom(userSettingService.userSetting$)),
-      appMode: AppMode.Test,
+    await expect(service.load(draft2inTest.uuid)).resolves.toEqual({
+      ...draft2inTest,
+      lastSavedTime: expect.any(Number),
     });
+    await expect(service.load(draft1inDemo.uuid)).resolves.toBeNull();
+  });
 
-    tick();
-
-    const draftChanges2 = await firstValueFrom(service.drafts$);
-    expect(draftChanges2.length).toBe(2); //we have 2 drafts in test
-    expect(await service.load(draft1inTest.uuid)).toEqual({
-      ...(draft1inTest as RegistrationDraft),
-      lastSavedTime: jasmine.any(Number),
-    });
-    expect(await service.load(draft2inTest.uuid)).toEqual({
-      ...(draft2inTest as RegistrationDraft),
-      lastSavedTime: jasmine.any(Number),
-    });
-
-    //drafts in demo database not available when in environment test
-    expect(await service.load(draft1inDemo.uuid)).toBe(undefined);
-  }));
-
-  it('drafts$ returns a draft only when it is available, and completes if it is deleted', fakeAsync(async () => {
-    const service = TestBed.inject(DraftRepositoryService);
-    let draft = {
-      ...(await service.create(GeoHazard.Ice)),
-      uuid: 'test',
-    };
-
-    let i = 0;
+  it('getDraft$() emits only once the draft exists, and completes when it is deleted', async () => {
+    let draft: RegistrationDraft = { ...(await createDraft(GeoHazard.Ice)), uuid: 'test' };
+    const emitted: RegistrationDraft[] = [];
     let completed = false;
     const sub = service.getDraft$('test').subscribe({
-      next: (d) => {
-        expect(d).toEqual({ ...(draft as RegistrationDraft), lastSavedTime: jasmine.any(Number) });
-        i += 1;
-      },
-      complete: () => {
-        completed = true;
-      },
+      next: (d) => emitted.push(d),
+      complete: () => (completed = true),
     });
-    tick();
+    await settle();
 
-    await service.save(draft as RegistrationDraft);
-    tick();
-
-    // Update draft
+    await service.save(draft);
+    await settle();
+    const firstVersion = { ...draft, lastSavedTime: expect.any(Number) };
     draft = { ...draft, regId: 123 };
-    await service.save(draft as RegistrationDraft);
-    tick();
+    await service.save(draft);
+    await settle();
+    const secondVersion = { ...draft, lastSavedTime: expect.any(Number) };
 
-    // The observable should have emitted two times, two versions of the draft
-    expect(i).toBe(2);
+    expect(emitted).toEqual([firstVersion, secondVersion]);
 
-    // draft = null;
     await service.delete('test');
-    tick();
+    await settle();
 
-    // The observable should still only have emitted two times, two versions of the draft
-    expect(i).toBe(2);
-
-    // It should also have completed the observable when the draft was deleted
-    expect(completed).toBeTrue();
-
-    // As we deleted the draft, the subscription should be closed
+    expect(emitted).toHaveLength(2);
+    expect(completed).toBe(true);
     expect(sub.closed).toBe(true);
-  }));
+  });
 
-  it('saveAsDraft works', async () => {
-    const service = TestBed.inject(DraftRepositoryService);
+  it('saveAsDraft() stores a copy of a sent registration under its ExternalReferenceId', async () => {
     const viewModel = {
       RegId: 42,
       ExternalReferenceId: 'externalReferenceId',
       DtObsTime: 'obsTime',
       GeoHazardTID: GeoHazard.Ice,
-      GeneralObservation: {
-        Comment: 'comment',
-        GeoHazardTID: GeoHazard.Ice,
-      },
+      GeneralObservation: { Comment: 'comment', GeoHazardTID: GeoHazard.Ice },
     } as RegistrationViewModel;
+
     await service.saveAsDraft(viewModel);
 
-    //the copy should be saved in the database
-    expect(database.store.size).toBe(1);
-    expect(database.store.has('drafts.TEST.externalReferenceId')).toBeTrue();
-
-    //check that the draft contains a copy of the viewModel
+    await expect(database.keys()).resolves.toEqual(['drafts.TEST.externalReferenceId']);
     const draft = await service.load('externalReferenceId');
     expect(draft.regId).toEqual(42);
-    expect(draft.registration.GeneralObservation).toEqual({
-      Comment: 'comment',
-      GeoHazardTID: GeoHazard.Ice,
-    });
+    expect(draft.registration.GeneralObservation).toEqual({ Comment: 'comment', GeoHazardTID: GeoHazard.Ice });
   });
 
-  it('copyDraftAndSave works', async () => {
-    const service = TestBed.inject(DraftRepositoryService);
+  it('copyDraftAndSave() stores a copy with a new uuid and no regId', async () => {
     const draft: RegistrationDraft = {
       uuid: 'original-uuid',
       regId: 123456,
@@ -447,72 +310,45 @@ describe('DraftRepositoryService', () => {
       registration: {
         DtObsTime: 'obsTime',
         GeoHazardTID: GeoHazard.Ice,
-        GeneralObservation: {
-          Comment: 'comment',
-          GeoHazardTID: GeoHazard.Ice,
-        },
+        GeneralObservation: { Comment: 'comment', GeoHazardTID: GeoHazard.Ice },
       },
     };
 
     const newUuid = await service.copyDraftAndSave(draft);
 
-    //the copy should be saved in the database
-    expect(database.store.size).toBe(1);
-    expect(database.store.has(`drafts.TEST.${newUuid}`)).toBeTrue();
-
+    await expect(database.keys()).resolves.toEqual([`drafts.TEST.${newUuid}`]);
     const newDraft = await service.load(newUuid);
-
-    expect(newDraft.regId).toBeUndefined(); //this is a new observation, so the regId should be undefined
-
-    //check that the draft contains a copy of the viewModel
-    expect(newDraft.registration.GeneralObservation).toEqual({
-      Comment: 'comment',
-      GeoHazardTID: GeoHazard.Ice,
-    });
-
-    // Check that this is a new object
+    expect(newDraft.regId).toBeUndefined();
+    expect(newDraft.registration.GeneralObservation).toEqual({ Comment: 'comment', GeoHazardTID: GeoHazard.Ice });
+    // Kopien deler ikke objekter med originalen
     (newDraft.registration.GeneralObservation as GeneralObservationEditModel).Comment = 'Test';
     expect((draft.registration.GeneralObservation as GeneralObservationEditModel).Comment).toBe('comment');
   });
 
-  it('hasAttachments() should work', async () => {
-    const service = TestBed.inject(DraftRepositoryService);
+  it('hasAttachments() finds both new and already uploaded attachments', async () => {
     const attachments: AttachmentUploadEditModel[] = [
-      {
-        id: '1',
-        type: 'Attachment',
-        AttachmentId: 1,
-        RegistrationTID: RegistrationTid.SnowSurfaceObservation,
-      },
+      { id: '1', type: 'Attachment', AttachmentId: 1, RegistrationTID: RegistrationTid.SnowSurfaceObservation },
     ];
-
-    const initDraft = await service.create(GeoHazard.Snow);
+    const initDraft = await createDraft(GeoHazard.Snow);
     const draft: RegistrationDraft = {
       ...initDraft,
       registration: {
         ...initDraft.registration,
         DtObsTime: '2022-02-13 08:00',
-        SnowSurfaceObservation: {
-          Comment: 'comment',
-          SnowDepth: 3.5,
-        },
+        SnowSurfaceObservation: { Comment: 'comment', SnowDepth: 3.5 },
       },
     };
+    const getAttachments = injectMock(NewAttachmentService).getAttachments;
 
-    // no new attachments yet
-    newAttachmentService.getAttachments.and.returnValue(of([]));
-    expect(await service.hasAttachments(draft, RegistrationTid.SnowSurfaceObservation)).toBeFalse();
+    await expect(service.hasAttachments(draft, RegistrationTid.SnowSurfaceObservation)).resolves.toBe(false);
 
-    // fake that we have a new attachment
-    newAttachmentService.getAttachments.and.returnValue(of(attachments));
-    expect(await service.hasAttachments(draft, RegistrationTid.SnowSurfaceObservation)).toBeTrue();
+    getAttachments.mockReturnValue(of(attachments));
+    await expect(service.hasAttachments(draft, RegistrationTid.SnowSurfaceObservation)).resolves.toBe(true);
 
-    // remove the new attachment
-    newAttachmentService.getAttachments.and.returnValue(of([]));
-    expect(await service.hasAttachments(draft, RegistrationTid.SnowSurfaceObservation)).toBeFalse();
+    getAttachments.mockReturnValue(of([]));
+    await expect(service.hasAttachments(draft, RegistrationTid.SnowSurfaceObservation)).resolves.toBe(false);
 
-    // fake that we have a remote attachment
     draft.registration.Attachments = [{ RegistrationTID: RegistrationTid.SnowSurfaceObservation }];
-    expect(await service.hasAttachments(draft, RegistrationTid.SnowSurfaceObservation)).toBeTrue();
+    await expect(service.hasAttachments(draft, RegistrationTid.SnowSurfaceObservation)).resolves.toBe(true);
   });
 });

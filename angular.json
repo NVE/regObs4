@@ -126,32 +126,14 @@
           }
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
-            "polyfills": ["zone.js", "zone.js/testing"],
-            "main": "src/test.ts",
+            "buildTarget": "app:build",
             "tsConfig": "src/tsconfig.spec.json",
-            "karmaConfig": "src/karma.conf.js",
-            "codeCoverageExclude": ["src/app/modules/common-regobs-api/**"],
-            "scripts": [],
-            "assets": [
-              {
-                "glob": "favicon.ico",
-                "input": "src/",
-                "output": "/"
-              },
-              {
-                "glob": "**/*",
-                "input": "src/assets",
-                "output": "/assets"
-              }
-            ]
-          },
-          "configurations": {
-            "ci": {
-              "progress": false,
-              "watch": false
-            }
+            "runnerConfig": "vitest-base.config.mts",
+            "setupFiles": ["src/testing/setup.ts"],
+            "browsers": ["chromium"],
+            "exclude": []
           }
         },
         "lint": {

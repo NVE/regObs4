@@ -1,123 +1,57 @@
-import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { NEVER, Observable, of } from 'rxjs';
+import { NEVER, firstValueFrom, of, throwError } from 'rxjs';
 import { KdvService } from './kdv.service';
 import { KdvElementsService } from 'src/app/modules/common-regobs-api/services';
 import { DatabaseService } from 'src/app/core/services/database/database.service';
 import { UserSettingService } from 'src/app/core/services/user-setting/user-setting.service';
 import { AppMode, LangKey } from 'src/app/modules/common-core/models';
-import { provideTestLogger } from 'src/app/modules/shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
+import { provideFakeDatabase } from 'src/testing/fake-database';
+import { injectMock, provideMock } from 'src/testing/provide-mock';
 import { OfflineSyncMeta } from '../../models/offline-sync-meta.interface';
 import { KdvElementsResponseDto } from 'src/app/modules/common-regobs-api/models';
 import version from 'src/environments/version.json';
 
-describe('KdvService.update()', () => {
-  let service: KdvService;
-  let kdvElementsSpy: jasmine.SpyObj<KdvElementsService>;
-  let databaseSpy: jasmine.SpyObj<DatabaseService>;
+const DB_KEY = 'kdvelements.PROD.1';
 
-  beforeEach(() => {
-    kdvElementsSpy = jasmine.createSpyObj<KdvElementsService>('KdvElementsService', ['KdvElementsGetKdvs']);
-    databaseSpy = jasmine.createSpyObj<DatabaseService>('DatabaseService', ['get', 'set']);
+const freshApiData: KdvElementsResponseDto = {
+  KdvRepositories: { Snow_AvalancheKDV: [{ Id: 1, Name: 'Fresh from API', Description: '' }] },
+  ViewRepositories: {},
+};
 
-    databaseSpy.set.and.returnValue(Promise.resolve());
-    databaseSpy.get.and.returnValue(Promise.resolve(null));
+const fallbackAssetData: KdvElementsResponseDto = {
+  KdvRepositories: { Snow_AvalancheKDV: [{ Id: 1, Name: 'From assets', Description: '' }] },
+  ViewRepositories: {},
+};
 
-    TestBed.configureTestingModule({
-      providers: [
-        KdvService,
-        provideHttpClient(withXhr()),
-        provideTestLogger(),
-        { provide: KdvElementsService, useValue: kdvElementsSpy },
-        { provide: DatabaseService, useValue: databaseSpy },
-        {
-          provide: UserSettingService,
-          useValue: { language$: of(LangKey.nb), appMode$: of(AppMode.Prod) },
-        },
-      ],
-    });
-
-    service = TestBed.inject(KdvService);
-  });
-
-  it('setter isUpdating$ tilbake til false når API-kallet lykkes', fakeAsync(() => {
-    kdvElementsSpy.KdvElementsGetKdvs.and.returnValue(of({ KdvRepositories: {}, ViewRepositories: {} }));
-
-    const values: boolean[] = [];
-    service.isUpdating$.subscribe((v) => values.push(v));
-
-    let result: boolean | undefined;
-    service.update().subscribe((v) => (result = v));
-    flushMicrotasks();
-
-    expect(result).toBeTrue();
-    expect(values).toEqual([false, true, false]);
-  }));
-
-  it('setter isUpdating$ tilbake til false når API-kallet feiler', fakeAsync(() => {
-    kdvElementsSpy.KdvElementsGetKdvs.and.returnValue(
-      new Observable((subscriber) => subscriber.error(new Error('Network error')))
-    );
-
-    const values: boolean[] = [];
-    service.isUpdating$.subscribe((v) => values.push(v));
-
-    let result: boolean | undefined;
-    service.update().subscribe((v) => (result = v));
-    flushMicrotasks();
-
-    expect(result).toBeFalse();
-    expect(values).toEqual([false, true, false]);
-  }));
-});
-
-describe('KdvService cache invalidation on app version change', () => {
-  let service: KdvService;
-  let kdvElementsSpy: jasmine.SpyObj<KdvElementsService>;
-  let databaseSpy: jasmine.SpyObj<DatabaseService>;
-  let httpTesting: HttpTestingController;
-
-  const freshApiData: KdvElementsResponseDto = {
-    KdvRepositories: { Snow_AvalancheKDV: [{ Id: 1, Name: 'Fresh from API', Description: '' }] },
-    ViewRepositories: {},
-  };
-
-  const oldCachedData: OfflineSyncMeta<KdvElementsResponseDto> = {
+function cachedData(appVersion: string | undefined): OfflineSyncMeta<KdvElementsResponseDto> {
+  return {
     id: `${LangKey.nb}`,
-    lastUpdated: Math.floor(Date.now() / 1000) - 60, // 1 minute ago (still within cache age)
-    appVersion: '4.0.0', // different from current version
+    lastUpdated: Math.floor(Date.now() / 1000) - 60, // innenfor cache-alderen
+    appVersion,
     data: {
       KdvRepositories: { Snow_AvalancheKDV: [{ Id: 1, Name: 'Old cached', Description: '' }] },
       ViewRepositories: {},
     },
   };
+}
 
-  const fallbackAssetData: KdvElementsResponseDto = {
-    KdvRepositories: { Snow_AvalancheKDV: [{ Id: 1, Name: 'From assets', Description: '' }] },
-    ViewRepositories: {},
-  };
+describe('KdvService', () => {
+  let httpTesting: HttpTestingController;
 
   beforeEach(() => {
-    kdvElementsSpy = jasmine.createSpyObj<KdvElementsService>('KdvElementsService', ['KdvElementsGetKdvs']);
-    databaseSpy = jasmine.createSpyObj<DatabaseService>('DatabaseService', ['get', 'set']);
-    databaseSpy.set.and.returnValue(Promise.resolve());
-
     TestBed.configureTestingModule({
       providers: [
-        KdvService,
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
         provideTestLogger(),
-        { provide: KdvElementsService, useValue: kdvElementsSpy },
-        { provide: DatabaseService, useValue: databaseSpy },
-        {
-          provide: UserSettingService,
-          useValue: { language$: of(LangKey.nb), appMode$: of(AppMode.Prod) },
-        },
+        provideFakeDatabase(),
+        provideMock(KdvElementsService, { KdvElementsGetKdvs: vi.fn() }),
+        provideMock(UserSettingService, { language$: of(LangKey.nb), appMode$: of(AppMode.Prod) }),
       ],
     });
-
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
@@ -125,73 +59,73 @@ describe('KdvService cache invalidation on app version change', () => {
     httpTesting.verify();
   });
 
-  it('henter data fra API når cachet data har gammel appVersion', fakeAsync(() => {
-    databaseSpy.get.and.returnValue(Promise.resolve(oldCachedData));
-    kdvElementsSpy.KdvElementsGetKdvs.and.returnValue(of(freshApiData));
+  const seedDatabase = (data: OfflineSyncMeta<KdvElementsResponseDto>) =>
+    TestBed.inject(DatabaseService).set(DB_KEY, data);
 
-    service = TestBed.inject(KdvService);
+  describe('update()', () => {
+    it('setter isUpdating$ tilbake til false når API-kallet lykkes', async () => {
+      injectMock(KdvElementsService).KdvElementsGetKdvs.mockReturnValue(of(freshApiData));
+      const service = TestBed.inject(KdvService);
+      const values: boolean[] = [];
+      service.isUpdating$.subscribe((v) => values.push(v));
 
-    let result: KdvElementsResponseDto | undefined;
-    service.data$.subscribe((v) => (result = v));
-    flushMicrotasks();
+      await expect(firstValueFrom(service.update())).resolves.toBe(true);
 
-    expect(kdvElementsSpy.KdvElementsGetKdvs).toHaveBeenCalled();
-    expect(result).toEqual(freshApiData);
-  }));
+      expect(values).toEqual([false, true, false]);
+    });
 
-  it('bruker fallback assets når cachet data har gammel appVersion og API feiler', fakeAsync(() => {
-    databaseSpy.get.and.returnValue(Promise.resolve(oldCachedData));
-    kdvElementsSpy.KdvElementsGetKdvs.and.returnValue(NEVER); // API will timeout
+    it('setter isUpdating$ tilbake til false når API-kallet feiler', async () => {
+      injectMock(KdvElementsService).KdvElementsGetKdvs.mockReturnValue(throwError(() => new Error('Network error')));
+      const service = TestBed.inject(KdvService);
+      const values: boolean[] = [];
+      service.isUpdating$.subscribe((v) => values.push(v));
 
-    service = TestBed.inject(KdvService);
+      await expect(firstValueFrom(service.update())).resolves.toBe(false);
 
-    let result: KdvElementsResponseDto | undefined;
-    service.data$.subscribe((v) => (result = v));
-    flushMicrotasks();
-    tick(2001); // trigger timeout
+      expect(values).toEqual([false, true, false]);
+    });
+  });
 
-    // After timeout, falls back to offline → offline is invalid → falls back to assets
-    const req = httpTesting.expectOne('/assets/json/kdvelements.nb.json');
-    req.flush(fallbackAssetData);
-    flushMicrotasks();
+  describe('cache-invalidering ved ny appversjon', () => {
+    it('henter data fra API når cachet data har gammel appVersion', async () => {
+      await seedDatabase(cachedData('4.0.0'));
+      injectMock(KdvElementsService).KdvElementsGetKdvs.mockReturnValue(of(freshApiData));
 
-    expect(result).toEqual(fallbackAssetData);
-  }));
+      const result = await firstValueFrom(TestBed.inject(KdvService).data$);
 
-  it('returnerer cachet data direkte når appVersion matcher', fakeAsync(() => {
-    const validCachedData: OfflineSyncMeta<KdvElementsResponseDto> = {
-      ...oldCachedData,
-      appVersion: version.version, // current version
-    };
-    databaseSpy.get.and.returnValue(Promise.resolve(validCachedData));
+      expect(result).toEqual(freshApiData);
+    });
 
-    service = TestBed.inject(KdvService);
+    it('bruker fallback assets når cachet data har gammel appVersion og API feiler', async () => {
+      vi.useFakeTimers();
+      await seedDatabase(cachedData('4.0.0'));
+      injectMock(KdvElementsService).KdvElementsGetKdvs.mockReturnValue(NEVER);
 
-    let result: KdvElementsResponseDto | undefined;
-    service.data$.subscribe((v) => (result = v));
-    flushMicrotasks();
+      const result = firstValueFrom(TestBed.inject(KdvService).data$);
+      await vi.advanceTimersByTimeAsync(2001); // API-kallet får timeout
 
-    expect(kdvElementsSpy.KdvElementsGetKdvs).not.toHaveBeenCalled();
-    expect(result).toEqual(validCachedData.data);
-  }));
+      // Cachen er ugyldig, så tjenesten faller tilbake til filene i assets
+      httpTesting.expectOne('/assets/json/kdvelements.nb.json').flush(fallbackAssetData);
+      await expect(result).resolves.toEqual(fallbackAssetData);
+    });
 
-  it('henter fra API når cachet data mangler appVersion (eldre cache-format)', fakeAsync(() => {
-    const legacyCachedData: OfflineSyncMeta<KdvElementsResponseDto> = {
-      id: `${LangKey.nb}`,
-      lastUpdated: Math.floor(Date.now() / 1000) - 60,
-      // no appVersion field
-      data: oldCachedData.data,
-    };
-    databaseSpy.get.and.returnValue(Promise.resolve(legacyCachedData));
-    kdvElementsSpy.KdvElementsGetKdvs.and.returnValue(of(freshApiData));
+    it('returnerer cachet data direkte når appVersion matcher', async () => {
+      const validCache = cachedData(version.version);
+      await seedDatabase(validCache);
 
-    service = TestBed.inject(KdvService);
+      const result = await firstValueFrom(TestBed.inject(KdvService).data$);
 
-    let result: KdvElementsResponseDto | undefined;
-    service.data$.subscribe((v) => (result = v));
-    flushMicrotasks();
+      expect(result).toEqual(validCache.data);
+      expect(injectMock(KdvElementsService).KdvElementsGetKdvs).not.toHaveBeenCalled();
+    });
 
-    expect(kdvElementsSpy.KdvElementsGetKdvs).toHaveBeenCalled();
-    expect(result).toEqual(freshApiData);
-  }));
+    it('henter fra API når cachet data mangler appVersion (eldre cache-format)', async () => {
+      await seedDatabase(cachedData(undefined));
+      injectMock(KdvElementsService).KdvElementsGetKdvs.mockReturnValue(of(freshApiData));
+
+      const result = await firstValueFrom(TestBed.inject(KdvService).data$);
+
+      expect(result).toEqual(freshApiData);
+    });
+  });
 });

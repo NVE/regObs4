@@ -1,38 +1,27 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { injectMock, provideMock } from 'src/testing/provide-mock';
 import { RegobsAuthService } from '../../services/regobs-auth.service';
-
 import { AuthCallbackPage } from './auth-callback.page';
 
 describe('AuthCallbackPage', () => {
-  let component: AuthCallbackPage;
-  let fixture: ComponentFixture<AuthCallbackPage>;
-  let regobsAuthService: jasmine.SpyObj<RegobsAuthService>;
-
-  beforeEach(waitForAsync(() => {
-    regobsAuthService = jasmine.createSpyObj(['authorizationCallback']);
-
+  beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        { provide: RegobsAuthService, useValue: regobsAuthService },
-        { provide: Router, useValue: { url: '/testurl?abc=123' } },
+        provideMock(RegobsAuthService, { authorizationCallback: vi.fn() }),
+        provideRouter([{ path: 'auth/callback', component: AuthCallbackPage }]),
       ],
-      imports: [AuthCallbackPage],
-    }).compileComponents();
-  }));
-
-  beforeEach(() => {
-    fixture = TestBed.createComponent(AuthCallbackPage);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+    });
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
+  it('passes the full callback URL to the authorization callback', async () => {
+    const harness = await RouterTestingHarness.create();
 
-  it('should call the authorization callback when initialized', () => {
-    expect(regobsAuthService.authorizationCallback).toHaveBeenCalledTimes(1);
-    expect(regobsAuthService.authorizationCallback).toHaveBeenCalledWith(window.location.origin + '/testurl?abc=123');
+    await harness.navigateByUrl('/auth/callback?state=abc&code=123', AuthCallbackPage);
+
+    expect(injectMock(RegobsAuthService).authorizationCallback).toHaveBeenCalledExactlyOnceWith(
+      `${window.location.origin}/auth/callback?state=abc&code=123`
+    );
   });
 });

@@ -2,27 +2,26 @@ import { ConsoleLoggingService } from './console-logging.service';
 
 describe('ConsoleLoggingService', () => {
   let service: ConsoleLoggingService;
-  let consoleErrorSpy: jasmine.Spy;
 
   beforeEach(() => {
     service = new ConsoleLoggingService();
-    consoleErrorSpy = spyOn(console, 'error');
   });
 
   it('writes an unhandled error to the console once', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const error = new Error('uhåndtert');
 
     service.unhandledError(error, 'TEST_TAG', 'Unhandled');
 
-    expect(consoleErrorSpy.calls.allArgs().filter(([arg]) => arg === error).length).toBe(1);
+    expect(consoleError.mock.calls.filter(([arg]) => arg === error)).toHaveLength(1);
   });
 
   // AppErrorHandler kaster ikke feilen videre, så verdien vises ingen andre steder.
-  [0, false, '', null, undefined].forEach((thrown) => {
-    it(`writes an unhandled value to the console even when it is ${JSON.stringify(thrown)}`, () => {
-      service.unhandledError(thrown, 'TEST_TAG', 'Unhandled');
+  it.each([0, false, '', null, undefined])('writes an unhandled value to the console even when it is %j', (thrown) => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-      expect(consoleErrorSpy).toHaveBeenCalledWith(thrown);
-    });
+    service.unhandledError(thrown, 'TEST_TAG', 'Unhandled');
+
+    expect(consoleError).toHaveBeenCalledWith(thrown);
   });
 });

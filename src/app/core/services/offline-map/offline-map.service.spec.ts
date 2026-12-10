@@ -1,43 +1,30 @@
-import { Platform } from '@ionic/angular';
-import { Platforms } from '@ionic/core';
-import { ReplaySubject, of } from 'rxjs';
-import { provideTestLogger } from '../../../modules/shared/services/logging/test-logging.service';
-import { CompoundPackage } from '../../../pages/offline-map/metadata.model';
-import { OfflineMapService } from './offline-map.service';
-import { ProgressStep } from './progress-step.model';
-import { PackageIndexService } from './package-index.service';
 import { TestBed } from '@angular/core/testing';
 import { WebView } from '@awesome-cordova-plugins/ionic-webview/ngx';
-import { BackgroundDownloadService } from '../background-download/background-download.service';
+import { AlertController, Platform } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
+import { ReplaySubject, of } from 'rxjs';
+import { provideMock } from 'src/testing/provide-mock';
+import { provideTestLogger } from 'src/testing/test-logging';
+import { CompoundPackage } from '../../../pages/offline-map/metadata.model';
+import { BackgroundDownloadService } from '../background-download/background-download.service';
+import { OfflineMapService } from './offline-map.service';
+import { PackageIndexService } from './package-index.service';
+import { ProgressStep } from './progress-step.model';
 
 describe('OfflineMapService', () => {
   let offlineMapService: OfflineMapService;
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  let platformSpy: Platform;
-  let packageIndexServiceSpy: PackageIndexService;
 
   beforeEach(() => {
-    platformSpy = jasmine.createSpyObj('Platform', {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      is: (platformName: Platforms) => false,
-    });
-    const packages = new ReplaySubject<Map<string, CompoundPackage>>();
-    packageIndexServiceSpy = jasmine.createSpyObj(
-      'PackageIndexService',
-      {},
-      {
-        map$: packages,
-      }
-    );
-
     TestBed.configureTestingModule({
       providers: [
         provideTestLogger(),
         provideTranslateService(),
-        { provide: PackageIndexService, useValue: packageIndexServiceSpy },
-        { provide: WebView, useValue: null },
-        { provide: BackgroundDownloadService, useValue: null },
+        // Ikke Android eller iOS, så tjenesten leser ingen nedlastede pakker fra filsystemet
+        provideMock(Platform, { is: vi.fn(() => false) }),
+        provideMock(PackageIndexService, { map$: new ReplaySubject<Map<string, CompoundPackage>>() }),
+        provideMock(WebView),
+        provideMock(BackgroundDownloadService),
+        provideMock(AlertController),
       ],
     });
     offlineMapService = TestBed.inject(OfflineMapService);

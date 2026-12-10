@@ -1,25 +1,24 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-import { ClayzonesLegendComponent } from './clayzones-legend.component';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
+import { ClayzonesLegendComponent } from './clayzones-legend.component';
 
 describe('ClayzonesLegendComponent', () => {
-  let component: ClayzonesLegendComponent;
   let fixture: ComponentFixture<ClayzonesLegendComponent>;
 
-  beforeEach(waitForAsync(() => {
-    TestBed.configureTestingModule({
-      providers: [provideTranslateService()],
-      imports: [ClayzonesLegendComponent],
-    }).compileComponents();
-  }));
-
   beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ClayzonesLegendComponent],
+      providers: [provideTranslateService()],
+    });
     fixture = TestBed.createComponent(ClayzonesLegendComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('shows the description and the legend texts', async () => {
+    await fixture.whenStable();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('SUPPORT_MAP.CLAY_MAP_DISCLAMER');
+    expect(text).toContain('SUPPORT_MAP.CLAY_LEGEND_TEXT_1');
+    expect(text).toContain('SUPPORT_MAP.CLAY_LEGEND_TEXT_7');
   });
 });

@@ -1,13 +1,12 @@
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideIonicAngular } from '@ionic/angular';
+import { ActionSheetController, ModalController, Platform } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
-import { KdvSelectComponent } from 'src/app/components/kdv-select/kdv-select.component';
-import { SelectComponent } from 'src/app/modules/shared/components/input/select/select.component';
-import { HeaderColorDirective } from 'src/app/modules/shared/directives/header-color/header-color.directive';
-import { ModalSaveOrDeleteButtonsComponent } from '../../../modal-save-or-delete-buttons/modal-save-or-delete-buttons.component';
-import { NumericInputComponent } from '../../../numeric-input/numeric-input.component';
-import { TextCommentComponent } from '../../../text-comment/text-comment.component';
+import { of } from 'rxjs';
+import { ConfirmationModalService } from 'src/app/core/services/confirmation-modal/confirmation-modal.service';
+import { UserSettingService } from 'src/app/core/services/user-setting/user-setting.service';
+import { AppMode } from 'src/app/modules/common-core/models';
+import { KdvService } from 'src/app/modules/common-registration/registration.services';
+import { provideMock } from 'src/testing/provide-mock';
 import { CompressionTestModalPage } from './compression-test-modal.page';
 
 describe('CompressionTestModalPage', () => {
@@ -16,21 +15,16 @@ describe('CompressionTestModalPage', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideIonicAngular(), provideTranslateService()],
-    });
-    // Replace child components that depend on database/settings services with unknown elements
-    TestBed.overrideComponent(CompressionTestModalPage, {
-      remove: {
-        imports: [
-          HeaderColorDirective,
-          KdvSelectComponent,
-          ModalSaveOrDeleteButtonsComponent,
-          NumericInputComponent,
-          SelectComponent,
-          TextCommentComponent,
-        ],
-      },
-      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+      imports: [CompressionTestModalPage],
+      providers: [
+        provideTranslateService(),
+        provideMock(KdvService, { getKdvRepositoryByKeyObservable: vi.fn(() => of([])) }),
+        provideMock(UserSettingService, { appMode$: of(AppMode.Prod) }),
+        provideMock(Platform, { is: vi.fn(() => false) }),
+        provideMock(ModalController),
+        provideMock(ActionSheetController),
+        provideMock(ConfirmationModalService),
+      ],
     });
     fixture = TestBed.createComponent(CompressionTestModalPage);
     component = fixture.componentInstance;
@@ -41,21 +35,22 @@ describe('CompressionTestModalPage', () => {
       fixture.nativeElement.querySelector('app-kdv-select[kdvKey="Snow_ComprTestFractureKDV"]');
 
     // CTV, CTE, CTM, CTH
-    for (const propagationTid of [11, 12, 13, 14]) {
-      it(`should be shown for CT test with PropagationTID ${propagationTid}`, () => {
-        component.propagationTid.set(propagationTid);
-        fixture.detectChanges();
-        expect(fractureTypeSelect()).not.toBeNull();
-      });
-    }
+    it.each([11, 12, 13, 14])('is shown for CT test with PropagationTID %s', async (propagationTid) => {
+      component.propagationTid.set(propagationTid);
+      await fixture.whenStable();
+
+      expect(fractureTypeSelect()).not.toBeNull();
+    });
 
     // undefined, NotGiven, LBT, CTN, ECTPV, ECTP, ECTN, ECTX, PSTEnd, PSTSF, PSTArr, RB
-    for (const propagationTid of [undefined, 0, 5, 15, 21, 22, 23, 24, 31, 32, 33, 41]) {
-      it(`should be hidden for PropagationTID ${propagationTid}`, () => {
+    it.each([undefined, 0, 5, 15, 21, 22, 23, 24, 31, 32, 33, 41])(
+      'is hidden for PropagationTID %s',
+      async (propagationTid) => {
         component.propagationTid.set(propagationTid);
-        fixture.detectChanges();
+        await fixture.whenStable();
+
         expect(fractureTypeSelect()).toBeNull();
-      });
-    }
+      }
+    );
   });
 });

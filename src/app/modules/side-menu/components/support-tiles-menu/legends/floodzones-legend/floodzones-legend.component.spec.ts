@@ -1,25 +1,24 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-import { FloodzonesLegendComponent } from './floodzones-legend.component';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
+import { FloodzonesLegendComponent } from './floodzones-legend.component';
 
 describe('FloodzonesLegendComponent', () => {
-  let component: FloodzonesLegendComponent;
   let fixture: ComponentFixture<FloodzonesLegendComponent>;
 
-  beforeEach(waitForAsync(() => {
-    TestBed.configureTestingModule({
-      providers: [provideTranslateService()],
-      imports: [FloodzonesLegendComponent],
-    }).compileComponents();
-  }));
-
   beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [FloodzonesLegendComponent],
+      providers: [provideTranslateService()],
+    });
     fixture = TestBed.createComponent(FloodzonesLegendComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('shows the description and the legend texts', async () => {
+    await fixture.whenStable();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('SUPPORT_MAP.FLOOD_MAP_DISCLAMER');
+    expect(text).toContain('SUPPORT_MAP.FLOOD_LEGEND_TEXT_1');
+    expect(text).toContain('SUPPORT_MAP.FLOOD_LEGEND_TEXT_1000_CLIMATE');
   });
 });

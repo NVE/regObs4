@@ -1,38 +1,31 @@
 import { TestBed } from '@angular/core/testing';
-
-import { QueryParamsService } from './query-params.service';
+import { provideRouter, Router } from '@angular/router';
+import moment from 'moment-timezone';
 import { GeoHazard } from 'src/app/modules/common-core/models';
-import { ActivatedRoute, Router } from '@angular/router';
 import { URL_PARAM_DAYSBACK, URL_PARAM_FROMDATE, URL_PARAM_TODATE } from '../search-criteria/url-params';
-import moment from 'moment';
+import { QueryParamsService } from './query-params.service';
 
 describe('QueryParamsService', () => {
   let service: QueryParamsService;
   let router: Router;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const expectQueryParameterToHaveBeenApplied = (key: string, value: any) => {
+  const expectQueryParameterToHaveBeenApplied = (key: string, value: string | null) => {
     const url = new URL(document.location.href + router.url);
     if (!value) {
-      expect(url.searchParams.has(key)).toBeFalse();
+      expect(url.searchParams.has(key)).toBe(false);
     } else {
       expect(url.searchParams.get(key)).toBe(value);
     }
   };
 
   beforeEach(() => {
-    jasmine.clock().install();
     moment.tz.setDefault('Europe/Oslo');
-
-    TestBed.configureTestingModule({
-      providers: [{ provide: ActivatedRoute, useValue: undefined }],
-    });
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
     router = TestBed.inject(Router);
     service = TestBed.inject(QueryParamsService);
   });
 
   afterEach(() => {
-    jasmine.clock().uninstall();
     moment.tz.setDefault();
   });
 
@@ -51,7 +44,7 @@ describe('QueryParamsService', () => {
   });
 
   it('should apply dates', async () => {
-    jasmine.clock().mockDate(moment.tz('2000-12-24 08:00:00', 'Europe/Oslo').toDate());
+    vi.setSystemTime(moment.tz('2000-12-24 08:00:00', 'Europe/Oslo').toDate());
 
     await service.apply({
       criteria: { FromDtObsTime: '2000-12-24T00:00:00.000+01:00' },

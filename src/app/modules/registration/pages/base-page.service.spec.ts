@@ -10,15 +10,11 @@ import { RegistrationDraft } from 'src/app/core/services/draft/draft-model';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { provideTranslateService } from '@ngx-translate/core';
-import { provideTestLogger } from '../../shared/services/logging/test-logging.service';
+import { provideTestLogger } from 'src/testing/test-logging';
+import { injectMock, provideMock } from 'src/testing/provide-mock';
 
 describe('BasePageService', () => {
   let service: BasePageService;
-  let newAttachmentService: jasmine.SpyObj<NewAttachmentService>;
-
-  let draftRepository: {
-    save: jasmine.Spy<DraftRepositoryService['save']>;
-  };
 
   const avalancheObsDraft: RegistrationDraft = {
     uuid: 'draft',
@@ -65,20 +61,12 @@ describe('BasePageService', () => {
   ];
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
-
-    draftRepository = {
-      save: jasmine.createSpy('DraftService.save'),
-    };
-
-    newAttachmentService = jasmine.createSpyObj('NewAttachmentService', ['getAttachments', 'removeAttachment']);
-
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
         provideTestLogger(),
-        { provide: DraftRepositoryService, useValue: draftRepository },
-        { provide: NewAttachmentService, useValue: newAttachmentService },
+        provideMock(DraftRepositoryService),
+        provideMock(NewAttachmentService, { getAttachments: vi.fn(() => of(attachments)), removeAttachment: vi.fn() }),
       ],
     });
     service = TestBed.inject(BasePageService);
@@ -95,13 +83,13 @@ describe('BasePageService', () => {
         //No AvalancheObs or Incident anymore
       },
     };
-    newAttachmentService.getAttachments.and.returnValue(of(attachments));
     const registrationTids = [RegistrationTid.AvalancheObs, RegistrationTid.Incident];
 
     const actualDraft = await service.delete(avalancheObsDraft, registrationTids);
 
     expect(actualDraft).toEqual(expectedEmptyDraft);
-    expect(newAttachmentService.getAttachments).toHaveBeenCalledOnceWith('draft');
+    const newAttachmentService = injectMock(NewAttachmentService);
+    expect(newAttachmentService.getAttachments).toHaveBeenCalledExactlyOnceWith('draft');
     expect(newAttachmentService.removeAttachment).toHaveBeenCalledTimes(3);
     expect(newAttachmentService.removeAttachment).toHaveBeenCalledWith('draft', '1');
     expect(newAttachmentService.removeAttachment).toHaveBeenCalledWith('draft', '2');

@@ -1,24 +1,35 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { EditPictureInfoModalComponent } from './edit-picture-info-modal.component';
+import { ModalController } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
-import { provideIonicAngular } from '@ionic/angular';
+import { injectMock, provideMock } from 'src/testing/provide-mock';
+import { EditPictureInfoModalComponent } from './edit-picture-info-modal.component';
 
 describe('EditPictureInfoModalComponent', () => {
-  let component: EditPictureInfoModalComponent;
   let fixture: ComponentFixture<EditPictureInfoModalComponent>;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [provideIonicAngular(), provideTranslateService()],
       imports: [EditPictureInfoModalComponent],
-    }).compileComponents();
-
+      providers: [provideTranslateService(), provideMock(ModalController, { dismiss: vi.fn(async () => true) })],
+    });
     fixture = TestBed.createComponent(EditPictureInfoModalComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+    fixture.componentRef.setInput('copyright', '  NVE ');
+    fixture.componentRef.setInput('photographer', ' Ola Nordmann  ');
+    await fixture.whenStable();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('dismisses with the trimmed copyright and photographer when saved', () => {
+    fixture.nativeElement.querySelector('.saveButton').click();
+
+    expect(injectMock(ModalController).dismiss).toHaveBeenCalledExactlyOnceWith({
+      copyright: 'NVE',
+      photographer: 'Ola Nordmann',
+    });
+  });
+
+  it('dismisses without data when closed', () => {
+    fixture.nativeElement.querySelector('ion-buttons ion-button').click();
+
+    expect(injectMock(ModalController).dismiss).toHaveBeenCalledExactlyOnceWith();
   });
 });

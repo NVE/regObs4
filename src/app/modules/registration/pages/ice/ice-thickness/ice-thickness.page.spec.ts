@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { IceThicknessPage } from './ice-thickness.page';
-import { GeoHazard } from 'src/app/modules/common-core/models';
-import { provideTestLogger } from 'src/app/modules/shared/services/logging/test-logging.service';
-import { DraftRepositoryService } from 'src/app/core/services/draft/draft-repository.service';
-import { NewAttachmentService } from 'src/app/modules/common-registration/registration.services';
+import { AppMode, GeoHazard } from 'src/app/modules/common-core/models';
+import { of } from 'rxjs';
+import { UserSettingService } from 'src/app/core/services/user-setting/user-setting.service';
+import { provideMock } from 'src/testing/provide-mock';
 import { provideTranslateService } from '@ngx-translate/core';
-import { provideIonicAngular } from '@ionic/angular';
+import { ModalController } from '@ionic/angular';
 import { provideRouter } from '@angular/router';
+import { BasePageService } from '../../base-page-service';
 import { SyncStatus } from 'src/app/modules/common-registration/registration.models';
 import { IceThicknessEditModel } from 'src/app/modules/common-regobs-api';
 
@@ -17,11 +18,10 @@ describe('IceThicknessPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        provideIonicAngular(),
-        provideTestLogger(),
         provideTranslateService(),
-        { provide: DraftRepositoryService, useValue: null },
-        { provide: NewAttachmentService, useValue: null },
+        provideMock(BasePageService),
+        provideMock(ModalController),
+        provideMock(UserSettingService, { appMode$: of(AppMode.Prod) }),
       ],
     });
     const fixture = TestBed.createComponent(IceThicknessPage);
@@ -44,17 +44,17 @@ describe('IceThicknessPage', () => {
   });
 
   it('empty icethickness is valid', () => {
-    expect(component.isValid()).toBeTrue();
+    expect(component.isValid()).toBe(true);
   });
 
   it('isWaterBefore without waterheightbefore should be invalid', () => {
     component.isWaterBefore = true;
-    expect(component.isValid()).toBeFalse();
+    expect(component.isValid()).toBe(false);
   });
 
   it('isWaterAfter without waterheightafter should be invalid', () => {
     component.isWaterAfter = true;
-    expect(component.isValid()).toBeFalse();
+    expect(component.isValid()).toBe(false);
   });
 
   it("validity check shouldn't modify values", () => {
@@ -62,7 +62,7 @@ describe('IceThicknessPage', () => {
     component.isWaterAfter = true;
     component.waterHeightBefore = 6;
     component.waterHeightAfter = 10;
-    expect(component.isValid()).toBeTrue();
+    expect(component.isValid()).toBe(true);
     expect(component.waterHeightBefore).toEqual(6);
     expect(component.waterHeightAfter).toEqual(10);
   });
@@ -74,19 +74,19 @@ describe('IceThicknessPage', () => {
     component.isWaterAfter = undefined;
     component.waterHeightAfter = 12;
     component.waterDepthAfter = 15;
-    expect(component.isValid()).toBeTrue();
+    expect(component.isValid()).toBe(true);
     expect(iceThickness.IceHeightBefore).toBeUndefined();
     expect(iceThickness.IceHeightAfter).toBeUndefined();
 
     component.isWaterBefore = true;
     component.isWaterAfter = true;
-    expect(component.isValid()).toBeTrue();
+    expect(component.isValid()).toBe(true);
     expect(iceThickness.IceHeightBefore).toEqual(-10);
     expect(iceThickness.IceHeightAfter).toEqual(-12);
 
     component.isWaterBefore = false;
     component.isWaterAfter = false;
-    expect(component.isValid()).toBeTrue();
+    expect(component.isValid()).toBe(true);
     expect(iceThickness.IceHeightBefore).toEqual(0);
     expect(iceThickness.IceHeightAfter).toEqual(15);
   });

@@ -1,25 +1,24 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-import { WeakenediceLegendComponent } from './weakenedice-legend.component';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
+import { WeakenediceLegendComponent } from './weakenedice-legend.component';
 
 describe('WeakenediceLegendComponent', () => {
-  let component: WeakenediceLegendComponent;
   let fixture: ComponentFixture<WeakenediceLegendComponent>;
 
-  beforeEach(waitForAsync(() => {
-    TestBed.configureTestingModule({
-      providers: [provideTranslateService()],
-      imports: [WeakenediceLegendComponent],
-    }).compileComponents();
-  }));
-
   beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [WeakenediceLegendComponent],
+      providers: [provideTranslateService()],
+    });
     fixture = TestBed.createComponent(WeakenediceLegendComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('shows the description and the legend texts', async () => {
+    await fixture.whenStable();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('SUPPORT_MAP.ICE_MAP_DESCRIPTION');
+    expect(text).toContain('SUPPORT_MAP.ICE_LEGEND_TEXT_1');
+    expect(text).toContain('SUPPORT_MAP.ICE_LEGEND_TEXT_7');
   });
 });

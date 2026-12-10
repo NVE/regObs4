@@ -7,10 +7,8 @@
   "include": ["**/*.d.ts", "**/*.ts", "environments/version.json"],
   "exclude": [
     "**/*.spec.ts",
-    "test.ts",
+    "testing/**",
     "**/*.worker.ts",
-    "app/core/helpers/spied.ts",
-    "app/core/helpers/sentry-test-transport.ts",
     "global-polyfill.ts"
   ]
   // "angularCompilerOptions": {

@@ -1,43 +1,37 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-
-import { GeoIconComponent } from './geo-icon.component';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { GeoHazard } from 'src/app/modules/common-core/models';
-describe('GeoIconComponent', () => {
-  let component: GeoIconComponent;
-  let fixture: ComponentFixture<GeoIconComponent>;
+import { GeoIconComponent } from './geo-icon.component';
 
-  beforeEach(waitForAsync(() => {
-    TestBed.configureTestingModule({
-      imports: [GeoIconComponent],
-    }).compileComponents();
-  }));
+describe('GeoIconComponent', () => {
+  let fixture: ComponentFixture<GeoIconComponent>;
+  const icon = (): HTMLIonIconElement => fixture.nativeElement.querySelector('ion-icon');
 
   beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [GeoIconComponent] });
     fixture = TestBed.createComponent(GeoIconComponent);
+  });
+
+  it('shows the snow icon with geo colours for snow', async () => {
     fixture.componentRef.setInput('geoHazards', [GeoHazard.Snow]);
-    component = fixture.componentInstance;
-    fixture.autoDetectChanges();
+    await fixture.whenStable();
+
+    expect(icon().src).toBe('/assets/icon/snow.svg');
+    expect([...icon().classList]).toEqual(expect.arrayContaining(['geo-color', 'snow']));
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('shows the combined icon for water and soil', async () => {
+    fixture.componentRef.setInput('geoHazards', [GeoHazard.Water, GeoHazard.Soil]);
+    await fixture.whenStable();
+
+    expect(icon().src).toBe('/assets/icon/water_dirt.svg');
+    expect(icon().classList).toContain('water-dirt');
   });
 
-  it('geoHazard snow should return class name snow', () => {
+  it('leaves out geo colours when useGeoColors is false', async () => {
     fixture.componentRef.setInput('geoHazards', [GeoHazard.Snow]);
-    // component.geoHazards = [GeoHazard.Snow];
-    expect(component.geoClass()).toEqual('snow');
-  });
+    fixture.componentRef.setInput('useGeoColors', false);
+    await fixture.whenStable();
 
-  it('geoHazard water and dirt should return class name water-dirt', () => {
-    fixture.componentRef.setInput('geoHazards', [GeoHazard.Water, GeoHazard.Soil]);
-    // component.geoHazards = [GeoHazard.Water, GeoHazard.Soil];
-    expect(component.geoClass()).toEqual('water-dirt');
-  });
-
-  it('geoHazard water and dirt should return svg src water_dirt.svg', () => {
-    fixture.componentRef.setInput('geoHazards', [GeoHazard.Water, GeoHazard.Soil]);
-    // component.geoHazards = [GeoHazard.Water, GeoHazard.Soil];
-    expect(component.iconSrc()).toEqual('/assets/icon/water_dirt.svg');
+    expect(icon().classList).not.toContain('geo-color');
   });
 });

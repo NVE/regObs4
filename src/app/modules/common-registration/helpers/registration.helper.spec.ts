@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { RegistrationDraft } from 'src/app/core/services/draft/draft-model';
 import { GeoHazard } from '../../common-core/models';
 import { RegistrationViewModel } from '../../common-regobs-api';
@@ -90,13 +89,13 @@ describe('registration.helper', () => {
   });
 
   it('hasAnyDataBesidesPropertyToExclude should return false if there is no other data except the excluded fields', () => {
-    expect(hasAnyDataBesidesPropertyToExclude(viewModel.AvalancheActivityObs![0], ['DtAvalancheTime'])).toBeFalse();
+    expect(hasAnyDataBesidesPropertyToExclude(viewModel.AvalancheActivityObs![0], ['DtAvalancheTime'])).toBe(false);
   });
 
   it('hasAnyDataBesidesPropertyToExclude should return true if there is other data except the excluded fields', () => {
     const copyObject = { ...viewModel.AvalancheActivityObs?.[0] };
     copyObject.Comment = 'this test is good';
-    expect(hasAnyDataBesidesPropertyToExclude(copyObject, ['DtAvalancheTime'])).toBeTrue();
+    expect(hasAnyDataBesidesPropertyToExclude(copyObject, ['DtAvalancheTime'])).toBe(true);
   });
 
   it('Empty registrationTid should return all attachments', () => {

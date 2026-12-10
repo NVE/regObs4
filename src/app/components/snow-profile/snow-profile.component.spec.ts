@@ -1,40 +1,39 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-
-import { SnowProfileComponent } from './snow-profile.component';
 import { provideTranslateService } from '@ngx-translate/core';
-import { KdvService } from 'src/app/modules/common-registration/registration.services';
 import { of } from 'rxjs';
+import { KdvService } from 'src/app/modules/common-registration/registration.services';
 import { SnowProfileEditModel } from 'src/app/modules/common-regobs-api';
+import { provideMock } from 'src/testing/provide-mock';
+import { SnowProfileComponent } from './snow-profile.component';
 
 describe('SnowProfileComponent', () => {
   let component: SnowProfileComponent;
   let fixture: ComponentFixture<SnowProfileComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
+      imports: [SnowProfileComponent],
       providers: [
         provideTranslateService(),
-        { provide: KdvService, useValue: { getKdvRepositoryByKeyObservable: () => of([]) } },
+        provideMock(KdvService, { getKdvRepositoryByKeyObservable: vi.fn(() => of([])) }),
       ],
-      imports: [SnowProfileComponent],
-    }).compileComponents();
-
+    });
     fixture = TestBed.createComponent(SnowProfileComponent);
     fixture.componentRef.setInput('profile', {} as SnowProfileEditModel);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('renders the plot for an empty profile', () => {
+    expect(fixture.nativeElement.querySelector('svg')).not.toBeNull();
   });
 
-  it('groundSymbolY should be a number when profile has IsProfileToGround=true', () => {
+  it('groundSymbolY should be a number when profile has IsProfileToGround=true', async () => {
     fixture.componentRef.setInput('profile', {
       IsProfileToGround: true,
       StratProfile: { Layers: [] },
     } as SnowProfileEditModel);
-    fixture.detectChanges();
+    await fixture.whenStable();
 
     const y = component.groundSymbolY();
     expect(typeof y).toBe('number');

@@ -2,18 +2,9 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "outDir": "../out-tsc/spec",
-    "types": ["jasmine"],
+    "types": ["vitest/globals"],
     "strict": false,
     "noImplicitReturns": false
   },
-  "files": ["test.ts", "nanosql.ts"],
-  "include": ["**/*.spec.ts", "**/*.d.ts"]
-  // "angularCompilerOptions": {
-  //   "extendedDiagnostics": {
-  //     "checks": {
-  //       "nullishCoalescingNotNullable": "suppress",
-  //       "optionalChainNotNullable": "suppress"
-  //     }
-  //   }
-  // }
+  "include": ["**/*.spec.ts", "**/*.d.ts", "testing/**/*.ts"]
 }
