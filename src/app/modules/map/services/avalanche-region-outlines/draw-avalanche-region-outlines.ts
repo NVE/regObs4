@@ -1,6 +1,5 @@
-import { Injector, computed, effect, resource } from '@angular/core';
+import { Injector, Signal, computed, effect, resource } from '@angular/core';
 import L from 'leaflet';
-import { SearchCriteriaService } from 'src/app/core/services/search-criteria/search-criteria.service';
 import { GeoHazard } from 'src/app/modules/common-core/models';
 import { SearchCriteriaRequestDto } from 'src/app/modules/common-regobs-api';
 import { AvalancheRegionPolygonsService } from './avalanche-region-polygons.service';
@@ -29,17 +28,23 @@ function selectedAvalancheRegionIds(criteria: SearchCriteriaRequestDto): number[
  * Tegner omrisset av de valgte snøskredregionene i søkekriteriene i kartet, så lenge injectoren lever.
  * Kartet flyttes ikke. Polygonene hentes først når en region er valgt.
  */
-export function drawAvalancheRegionOutlines(map: L.Map, injector: Injector): void {
-  const searchCriteria = injector.get(SearchCriteriaService);
+export function drawAvalancheRegionOutlines(
+  map: L.Map,
+  criteria: Signal<SearchCriteriaRequestDto>,
+  injector: Injector
+): void {
   const polygonService = injector.get(AvalancheRegionPolygonsService);
 
-  const regionIds = computed(() => selectedAvalancheRegionIds(searchCriteria.criteria()), {
+  const regionIds = computed(() => selectedAvalancheRegionIds(criteria()), {
     equal: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
   });
+  const anyRegionSelected = computed(() => regionIds().length > 0);
 
+  // Ressursen starter en ny forespørsel hver gang valget endres, så en feilet henting prøves igjen
+  // ved neste valg. Tjenesten gir samme svar til alle kall, så polygonene hentes likevel bare én gang.
   const polygons = resource({
     // undefined holder ressursen i ro, så ingenting hentes før en region er valgt
-    params: () => (regionIds().length > 0 ? true : undefined),
+    params: () => (anyRegionSelected() ? regionIds() : undefined),
     loader: () => polygonService.load(),
     injector,
   });

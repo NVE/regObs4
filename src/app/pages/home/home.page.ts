@@ -362,7 +362,7 @@ export class HomePage extends RouterPage implements OnInit, AfterViewChecked, On
 
   async onMapReady(leafletMap: L.Map) {
     this.map = leafletMap;
-    drawAvalancheRegionOutlines(leafletMap, this.injector);
+    drawAvalancheRegionOutlines(leafletMap, this.searchCriteriaService.criteria, this.injector);
 
     // Hvis applikasjonen har startet opp uten kartutsnitt i url, sett bounds til hele norge (inkl. svalbard),
     // men bare hvis vi ikke har på GPS-sporing (som vi gjør i appen)

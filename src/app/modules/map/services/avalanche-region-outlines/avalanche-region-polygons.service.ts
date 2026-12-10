@@ -17,17 +17,17 @@ export type AvalancheRegionPolygons = FeatureCollection<Polygon, AvalancheRegion
 export class AvalancheRegionPolygonsService {
   private http = inject(HttpClient);
   private logger = inject(LoggingService);
-  private polygons: Promise<AvalancheRegionPolygons> | undefined;
+  private request: Promise<AvalancheRegionPolygons> | undefined;
 
   /** Gir samme svar til alle kall. Feiler hentingen, prøver neste kall på nytt. */
   load(): Promise<AvalancheRegionPolygons> {
-    this.polygons ??= firstValueFrom(this.http.get<AvalancheRegionPolygons>(AVALANCHE_REGION_POLYGONS_URL)).catch(
+    this.request ??= firstValueFrom(this.http.get<AvalancheRegionPolygons>(AVALANCHE_REGION_POLYGONS_URL)).catch(
       (error) => {
-        this.polygons = undefined;
+        this.request = undefined;
         this.logger.error(error, DEBUG_TAG, 'Fikk ikke hentet polygonene til snøskredregionene');
         throw error;
       }
     );
-    return this.polygons;
+    return this.request;
   }
 }

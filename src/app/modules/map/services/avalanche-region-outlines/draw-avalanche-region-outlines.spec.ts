@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import L from 'leaflet';
 import { SearchCriteriaRequestDto } from 'src/app/modules/common-regobs-api';
 import { GeoHazard } from 'src/app/modules/common-core/models';
-import { SearchCriteriaService } from 'src/app/core/services/search-criteria/search-criteria.service';
 import { injectMock, provideMock } from 'src/testing/provide-mock';
 import { AvalancheRegionPolygons, AvalancheRegionPolygonsService } from './avalanche-region-polygons.service';
 import { drawAvalancheRegionOutlines } from './draw-avalanche-region-outlines';
@@ -65,11 +64,7 @@ describe('drawAvalancheRegionOutlines', () => {
 
     criteria = signal<SearchCriteriaRequestDto>({ SelectedGeoHazards: [GeoHazard.Snow, GeoHazard.Weather] });
     TestBed.configureTestingModule({
-      providers: [
-        // criteria er et signal på den ekte tjenesten, så mocken får et skrivbart signal
-        provideMock(SearchCriteriaService, { criteria } as never),
-        provideMock(AvalancheRegionPolygonsService, { load: vi.fn(async () => polygons) }),
-      ],
+      providers: [provideMock(AvalancheRegionPolygonsService, { load: vi.fn(async () => polygons) })],
     });
   });
 
@@ -79,8 +74,12 @@ describe('drawAvalancheRegionOutlines', () => {
   });
 
   async function draw() {
-    drawAvalancheRegionOutlines(map, TestBed.inject(Injector));
+    drawAvalancheRegionOutlines(map, criteria, TestBed.inject(Injector));
     await settle();
+  }
+
+  function selectSnowRegions(...regionIds: number[]) {
+    criteria.set({ SelectedGeoHazards: [GeoHazard.Snow, GeoHazard.Weather], SelectedRegions: regionIds });
   }
 
   async function settle() {
@@ -88,7 +87,7 @@ describe('drawAvalancheRegionOutlines', () => {
   }
 
   it('draws the selected region when the geo hazard is Snow', async () => {
-    criteria.set({ SelectedGeoHazards: [GeoHazard.Snow, GeoHazard.Weather], SelectedRegions: [3011] });
+    selectSnowRegions(3011);
 
     await draw();
 
@@ -96,7 +95,7 @@ describe('drawAvalancheRegionOutlines', () => {
   });
 
   it('draws every selected region', async () => {
-    criteria.set({ SelectedGeoHazards: [GeoHazard.Snow, GeoHazard.Weather], SelectedRegions: [3011, 3013] });
+    selectSnowRegions(3011, 3013);
 
     await draw();
 
@@ -104,17 +103,17 @@ describe('drawAvalancheRegionOutlines', () => {
   });
 
   it('removes a region when it is unticked', async () => {
-    criteria.set({ SelectedGeoHazards: [GeoHazard.Snow, GeoHazard.Weather], SelectedRegions: [3011, 3013] });
+    selectSnowRegions(3011, 3013);
     await draw();
 
-    criteria.set({ SelectedGeoHazards: [GeoHazard.Snow, GeoHazard.Weather], SelectedRegions: [3013] });
+    selectSnowRegions(3013);
     await settle();
 
     expect(outlinedRegionIds(map)).toEqual([3013]);
   });
 
   it('removes all outlines when the filters are reset', async () => {
-    criteria.set({ SelectedGeoHazards: [GeoHazard.Snow, GeoHazard.Weather], SelectedRegions: [3011, 3013] });
+    selectSnowRegions(3011, 3013);
     await draw();
 
     criteria.set({ SelectedGeoHazards: [GeoHazard.Snow, GeoHazard.Weather] });
@@ -137,7 +136,7 @@ describe('drawAvalancheRegionOutlines', () => {
 
     expect(injectMock(AvalancheRegionPolygonsService).load).not.toHaveBeenCalled();
 
-    criteria.set({ SelectedGeoHazards: [GeoHazard.Snow, GeoHazard.Weather], SelectedRegions: [3012] });
+    selectSnowRegions(3012);
     await settle();
 
     expect(outlinedRegionIds(map)).toEqual([3012]);
@@ -145,7 +144,7 @@ describe('drawAvalancheRegionOutlines', () => {
   });
 
   it('does not move the map', async () => {
-    criteria.set({ SelectedGeoHazards: [GeoHazard.Snow, GeoHazard.Weather], SelectedRegions: [3011, 3012] });
+    selectSnowRegions(3011, 3012);
 
     await draw();
 
@@ -154,7 +153,7 @@ describe('drawAvalancheRegionOutlines', () => {
   });
 
   it('draws plain, non-interactive lines below the observation markers', async () => {
-    criteria.set({ SelectedGeoHazards: [GeoHazard.Snow, GeoHazard.Weather], SelectedRegions: [3011] });
+    selectSnowRegions(3011);
 
     await draw();
 
@@ -164,5 +163,18 @@ describe('drawAvalancheRegionOutlines', () => {
     expect(path?.getAttribute('fill')).toBe('none');
     // Leaflet legger overlayPane på z-index 400 og markerPane på 600
     expect(Number(map.getPane('avalancheRegionOutlines')?.style.zIndex)).toBeLessThan(400);
+  });
+
+  it('tries again when a region is ticked after the polygons failed to load', async () => {
+    injectMock(AvalancheRegionPolygonsService).load.mockRejectedValueOnce(new Error('offline'));
+    selectSnowRegions(3011);
+    await draw();
+    expect(outlinedRegionIds(map)).toEqual([]);
+
+    selectSnowRegions(3011, 3012);
+    await settle();
+
+    expect(outlinedRegionIds(map)).toEqual([3011, 3012]);
+    expect(injectMock(AvalancheRegionPolygonsService).load).toHaveBeenCalledTimes(2);
   });
 });
